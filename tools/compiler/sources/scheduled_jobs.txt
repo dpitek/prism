@@ -1,0 +1,21 @@
+ServiceNow Scheduled Jobs AI Readiness Prerequisites
+
+Source: ServiceNow Process Mining and Flow Analytics documentation, field delivery patterns
+
+SCHEDULED JOB BLOCKERS FOR AI FEATURES
+
+Scheduled Jobs (sysauto_script table) that modify records on ITSM, HR, or CSM core tables without emitting proper audit trail events corrupt the Process Mining event log. Process Mining requires a complete, uninterrupted audit trail (sys_audit) for every record state transition. Scheduled Jobs that use direct SQL or GlideRecord with setWorkflow(false) or autoSysFields(false) suppress audit events and create gaps in the mining timeline.
+
+Scheduled Jobs that run more frequently than every 15 minutes on high-volume tables (incident, sc_task, sn_hr_core_case) create noise in the Process Mining event log that degrades process discovery accuracy. High-frequency jobs generate false state transitions that appear as process variants.
+
+Scheduled Jobs using the legacy "Scheduled Script Execution" type (sysauto_script) instead of Flow Designer Scheduled Flows are not visible to Flow Analytics. Flow Analytics only instruments flows created in Flow Designer. Legacy scheduled scripts appear as unexplained record modifications in process maps.
+
+Scheduled Jobs that perform bulk record updates without processing records individually (e.g., using GlideRecord.setValue in a loop without update()) bypass business rule chains and break the expected process model that Now Assist learns from.
+
+Scheduled Jobs that directly call workflow start or cancel APIs on legacy workflows compound the legacy workflow blocker — they reinitiate workflows that should have been migrated, inflating the active workflow count detected by scanners.
+
+Scheduled Jobs with no run history (never executed or always failing silently) represent dead automation that creates confusion in process maps. Process Mining interprets the absence of expected automated transitions as human intervention, skewing cycle time analysis.
+
+REMEDIATION GUIDANCE
+
+Convert all Scheduled Jobs to Flow Designer Scheduled Flows for Flow Analytics visibility. Ensure all record updates use standard GlideRecord.update() to preserve audit trail. Remove or archive scheduled jobs that have not run successfully in 90 days. Replace bulk update patterns with Flow Designer For Each loops for proper event emission. Set minimum schedule interval to 15 minutes for jobs touching core ITSM/HR/CSM tables.

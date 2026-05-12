@@ -1,0 +1,41 @@
+{
+  "name": "business_rule_analyzer",
+  "description": "Scans Business Rules for patterns that conflict with AI feature adoption",
+  "checks": {
+    "high_complexity": {
+      "table": "sys_script",
+      "fields": "sys_id,name,collection,script",
+      "query": "active=true",
+      "limit": 1000,
+      "script_length_threshold": 3000,
+      "title": "{count} Business Rules with scripts >{threshold} chars",
+      "severity": "high",
+      "description": "Large, monolithic Business Rule scripts are a primary blocker for Now Assist process recommendations. They're opaque to AI reasoning and create unpredictable side effects during catalog modernization.",
+      "remediation": "Decompose into focused Script Includes. Target <500 chars per BR script.",
+      "ai_products_blocked": ["Now Assist ITSM", "Now Assist CSM", "Predictive Intelligence"]
+    },
+    "abort_action": {
+      "table": "sys_script",
+      "fields": "sys_id,name,collection",
+      "query": "active=true^scriptLIKEsetAbortAction",
+      "limit": 200,
+      "title": "{count} Business Rules using setAbortAction()",
+      "severity": "medium",
+      "description": "Abort-action BRs block record operations silently, which disrupts Now Assist action generation and Virtual Agent task execution.",
+      "remediation": "Replace abort patterns with explicit validation fields and UI policies.",
+      "ai_products_blocked": ["Now Assist ITSM", "Virtual Agent"]
+    },
+    "br_density": {
+      "table": "sys_script",
+      "fields": "collection",
+      "query": "active=true",
+      "limit": 1000,
+      "density_threshold": 15,
+      "title": "{count} tables with >{threshold} active Business Rules",
+      "severity": "high",
+      "description": "High BR density on a table indicates tight coupling that blocks AI-safe refactoring.",
+      "remediation": "Audit each table's BR chain. Consolidate duplicates. Migrate validation to Data Policies.",
+      "ai_products_blocked": ["Now Assist ITSM", "Now Assist CSM", "Predictive Intelligence"]
+    }
+  }
+}

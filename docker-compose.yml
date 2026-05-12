@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    env_file:
+      - ./backend/.env
+    environment:
+      POSTGRES_USER: prism
+      POSTGRES_DB: prism
+    # DB not exposed externally — API connects over internal Docker network
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prism"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./backend
+    ports:
+      - "${API_PORT:-8317}:8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://prism:${POSTGRES_PASSWORD:-prism}@db:5432/prism
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - ./backend/certs:/app/certs:ro   # TLS cert + key (read-only)
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --ssl-keyfile /app/certs/key.pem
+      --ssl-certfile /app/certs/cert.pem
+      --reload
+
+volumes:
+  postgres_data:

@@ -1,0 +1,2154 @@
+{
+  "pack_id": "prism-base",
+  "version": "1.1.0",
+  "name": "Prism Base Rules",
+  "description": "Core platform analysis rules compiled from ServiceNow official documentation, Now Assist prerequisites guidance, and field-validated delivery patterns.",
+  "publisher": "Prism",
+  "published_at": "2026-05-03T17:32:37Z",
+  "sn_releases": [
+    "utah",
+    "vancouver",
+    "washington",
+    "xanadu"
+  ],
+  "rules": [
+    {
+      "id": "wf.legacy_workflows",
+      "analyzer": "workflow_analyzer",
+      "check_id": "legacy_workflows",
+      "source": "servicenow_docs",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-it-service-management/page/administer/flow-designer/concept/migrate-workflow-to-flow-designer.html",
+      "source_excerpt": "Now Assist process intelligence and Flow Analytics require Flow Designer. The legacy Workflow Engine (wf_workflow) is not supported. Each active workflow must be migrated before AI features can operate on those processes.",
+      "locked": true,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "wf_workflow",
+        "fields": "sys_id,name,table,active,sys_updated_on",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} active legacy Workflows detected",
+        "severity": "high",
+        "severity_above_threshold": "critical",
+        "critical_threshold": 20,
+        "description": "Legacy Workflow Engine (wf_workflow) is not compatible with Now Assist process intelligence or Flow Analytics. Each workflow requires migration to Flow Designer before AI features can operate on these processes.",
+        "remediation": "Migrate each workflow to Flow Designer. Use the Workflow Migration Utility (available in Utah+). Prioritize workflows on ITSM tables first for Now Assist ITSM compatibility.",
+        "ai_products_blocked": [
+          "Now Assist ITSM",
+          "Now Assist HR",
+          "Flow Analytics",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "wf.workflow_versions_checked_out",
+      "analyzer": "workflow_analyzer",
+      "check_id": "workflow_versions",
+      "source": "field_validated",
+      "source_url": null,
+      "source_excerpt": "Checked-out workflow versions lock the workflow record and block the Workflow Migration Utility from processing those workflows automatically.",
+      "locked": false,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "wf_workflow_version",
+        "fields": "sys_id,workflow,published,checked_out",
+        "query": "published=true^checked_out!=",
+        "limit": 200,
+        "title": "{count} workflow versions currently checked out",
+        "severity": "medium",
+        "description": "Checked-out workflow versions can conflict with automated migration tooling.",
+        "remediation": "Check in or abandon all open workflow versions before migration.",
+        "ai_products_blocked": [
+          "Flow Analytics"
+        ]
+      }
+    },
+    {
+      "id": "wf.subflows_in_legacy",
+      "analyzer": "workflow_analyzer",
+      "check_id": "subflows_in_legacy",
+      "source": "field_validated",
+      "source_url": null,
+      "source_excerpt": "Subflows embedded in legacy workflows must be migrated in dependency order \u2014 leaf subflows first \u2014 before the parent workflow can be migrated successfully.",
+      "locked": false,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "wf_activity",
+        "fields": "sys_id,name,workflow_version",
+        "query": "activity_definition=subflow",
+        "limit": 200,
+        "title": "{count} subflow activities embedded in legacy workflows",
+        "severity": "high",
+        "description": "Subflows inside legacy workflows require migration sequencing \u2014 inner subflows first.",
+        "remediation": "Map subflow dependencies before migrating. Migrate leaf subflows first.",
+        "ai_products_blocked": [
+          "Now Assist ITSM",
+          "Now Assist HR",
+          "Flow Analytics",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "br.high_complexity",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "high_complexity",
+      "source": "field_validated",
+      "source_url": null,
+      "source_excerpt": "Business Rules with scripts exceeding ~3000 characters consistently exhibit monolithic logic patterns that resist decomposition and are opaque to Now Assist process reasoning.",
+      "locked": false,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "sys_script",
+        "fields": "sys_id,name,collection,script",
+        "query": "active=true",
+        "limit": 1000,
+        "script_length_threshold": 3000,
+        "title": "{count} Business Rules with scripts >{threshold} chars",
+        "severity": "high",
+        "description": "Large, monolithic Business Rule scripts are a primary blocker for Now Assist process recommendations. They're opaque to AI reasoning and create unpredictable side effects during catalog modernization.",
+        "remediation": "Decompose into focused Script Includes. Target <500 chars per BR script.",
+        "ai_products_blocked": [
+          "Now Assist ITSM",
+          "Now Assist CSM",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "br.abort_action",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "abort_action",
+      "source": "field_validated",
+      "source_url": null,
+      "source_excerpt": "Business Rules that call current.setAbortAction(true) silently cancel record operations. Now Assist action generation and Virtual Agent task flows cannot handle silent aborts and fail unpredictably.",
+      "locked": false,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "sys_script",
+        "fields": "sys_id,name,collection",
+        "query": "active=true^scriptLIKEsetAbortAction",
+        "limit": 200,
+        "title": "{count} Business Rules using setAbortAction()",
+        "severity": "medium",
+        "description": "Abort-action BRs block record operations silently, which disrupts Now Assist action generation and Virtual Agent task execution.",
+        "remediation": "Replace abort patterns with explicit validation fields and UI policies.",
+        "ai_products_blocked": [
+          "Now Assist ITSM",
+          "Virtual Agent"
+        ]
+      }
+    },
+    {
+      "id": "br.density_by_table",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "br_density",
+      "source": "field_validated",
+      "source_url": null,
+      "source_excerpt": "Tables with more than 15 active Business Rules exhibit high coupling that makes AI-safe refactoring impractical without significant audit effort.",
+      "locked": false,
+      "sn_releases": [
+        "utah",
+        "vancouver",
+        "washington",
+        "xanadu"
+      ],
+      "config": {
+        "table": "sys_script",
+        "fields": "collection",
+        "query": "active=true",
+        "limit": 1000,
+        "density_threshold": 15,
+        "title": "{count} tables with >{threshold} active Business Rules",
+        "severity": "high",
+        "description": "High BR density on a table indicates tight coupling that blocks AI-safe refactoring.",
+        "remediation": "Audit each table's BR chain. Consolidate duplicates. Migrate validation to Data Policies.",
+        "ai_products_blocked": [
+          "Now Assist ITSM",
+          "Now Assist CSM",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "si.monolithic_script_include",
+      "analyzer": "script_include_analyzer",
+      "check_id": "monolithic_script_include",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Script includes exceeding ~500 lines create unresolvable dependency graphs that prevent Predictive Intelligence from extracting clean feature vectors during ML solution training.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_include",
+        "fields": "name,sys_scope,client_callable,script,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Monolithic Script Includes (>500 lines)",
+        "severity": "high",
+        "description": "Script includes with very large bodies create unresolvable dependency trees that block Predictive Intelligence feature extraction and degrade Now Assist prompt context resolution. Post-retrieval filtering on script character length is required. These files also increase cold-start latency for AI Agent Studio action resolution.",
+        "remediation": "Decompose monolithic script includes into single-responsibility classes under 200 lines each. Register public methods as explicit API contracts with clear input/output documentation.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agent Studio"
+        ]
+      }
+    },
+    {
+      "id": "si.client_callable_gliderecord",
+      "analyzer": "script_include_analyzer",
+      "check_id": "client_callable_gliderecord",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Client-callable script includes that perform GlideRecord operations execute in session context, which is unavailable to Virtual Agent NLU pipelines and causes silent null returns.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_include",
+        "fields": "name,sys_scope,client_callable,script,active",
+        "query": "client_callable=true^active=true",
+        "limit": 500,
+        "title": "{count} Client-Callable Script Includes with GlideRecord",
+        "severity": "critical",
+        "description": "Client-callable script includes containing GlideRecord queries run in browser session context, which is unavailable during Virtual Agent topic execution and Now Assist REST-based invocation. Post-retrieval filtering for 'GlideRecord' keyword in script body is required. Silent null returns cause Virtual Agent conversations to fail without surfacing an error to the user.",
+        "remediation": "Remove GlideRecord operations from client-callable script includes. Move server-side data retrieval to non-client-callable includes invoked via GlideAjax with proper async handling, or replace with Workflow Data Fabric data queries for AI-facing flows.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "AI Agents (ITSM)",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "si.global_scope_no_api_contract",
+      "analyzer": "script_include_analyzer",
+      "check_id": "global_scope_no_api_contract",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Global-scope script includes without documented public API contracts cannot be safely invoked by Flow Designer spokes or AI Agent Studio actions across application boundaries.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_include",
+        "fields": "name,sys_scope,client_callable,description,active",
+        "query": "sys_scope=global^active=true^descriptionISEMPTY",
+        "limit": 500,
+        "title": "{count} Global Script Includes Missing API Description",
+        "severity": "medium",
+        "description": "Global-scope script includes with no description field cannot be discovered or safely invoked by AI Agent Studio action builders or Flow Designer spoke generators. Without an explicit API contract, AI Agent Orchestrator cannot validate input/output types before execution. This creates unpredictable behavior in multi-step AI Agent workflows.",
+        "remediation": "Add structured descriptions to each global script include documenting public methods, input parameters, return types, and calling conventions. Migrate frequently AI-invoked utilities to scoped application script includes with explicit cross-scope access grants.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "Flow Analytics",
+          "Now Assist for Creator (App Engine)"
+        ]
+      }
+    },
+    {
+      "id": "si.deep_dependency_chain",
+      "analyzer": "script_include_analyzer",
+      "check_id": "deep_dependency_chain",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Script includes that instantiate other script includes more than two levels deep create circular dependency risks that prevent Predictive Intelligence solution definitions from completing training jobs.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_include",
+        "fields": "name,sys_scope,script,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Script Includes with Deep Instantiation Chains",
+        "severity": "high",
+        "description": "Script includes containing multiple nested instantiation calls create execution graphs that Predictive Intelligence training jobs cannot fully resolve, causing feature extraction timeouts. Post-retrieval filtering for patterns like 'new <ClassName>()' appearing more than three times in a single script body is required. These chains also slow AI Agent Studio action introspection.",
+        "remediation": "Flatten dependency chains to a maximum of two levels. Introduce a service-locator or facade pattern to centralize cross-include calls. Audit with the ServiceNow Dependency Viewer and refactor high-fan-out script includes.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "AI Agent Studio",
+          "Now Assist for ITSM",
+          "Flow Analytics"
+        ]
+      }
+    },
+    {
+      "id": "si.glideajax_incompatible_pattern",
+      "analyzer": "script_include_analyzer",
+      "check_id": "glideajax_incompatible_pattern",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Script includes designed exclusively for GlideAjax synchronous callback patterns cannot be invoked by Virtual Agent topic scripts or Now Assist REST context builders which require async-safe server execution.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_include",
+        "fields": "name,client_callable,script,active",
+        "query": "client_callable=true^active=true",
+        "limit": 500,
+        "title": "{count} GlideAjax-Pattern Script Includes (VA/Now Assist Incompatible)",
+        "severity": "high",
+        "description": "Script includes built around GlideAjax answer/getXML patterns depend on browser callback chains that do not exist in Virtual Agent or Now Assist REST-invocation contexts. Post-retrieval filtering for 'getAnswer' or 'getXML' patterns in script body is required. Invocations from AI surfaces return undefined without error, silently degrading conversational AI response quality.",
+        "remediation": "Refactor GlideAjax-pattern script includes to expose synchronous server-side methods callable without a browser context. Create parallel REST API methods or Flow Designer actions exposing the same logic for AI-facing consumers.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "AI Agents (ITSM)",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "sj.workflow_bypass_jobs",
+      "analyzer": "scheduled_job_analyzer",
+      "check_id": "workflow_bypass_jobs",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scheduled jobs calling setWorkflow(false) suppress business rule and audit log execution, producing gaps in the Process Mining event log that break case and incident process discovery.",
+      "locked": false,
+      "config": {
+        "table": "sysauto_script",
+        "fields": "name,script,active,run_type,run_time",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Scheduled Jobs Bypassing Workflow/Audit Chain",
+        "severity": "critical",
+        "description": "Jobs containing setWorkflow(false) or autoSysFields(false) suppress audit field updates and skip business rule execution, creating silent record mutations invisible to Process Mining event extraction. Post-retrieval filtering for these method calls in script body is required. These gaps cause Process Mining to produce incomplete process maps used for AI-driven optimization recommendations.",
+        "remediation": "Remove setWorkflow(false) and autoSysFields(false) from scheduled job scripts unless required for platform bootstrap operations. Replace bulk update patterns with Flow Designer batch actions that preserve audit chain integrity.",
+        "ai_products_blocked": [
+          "Process Mining",
+          "AIOps (ITOM AIOps)",
+          "Flow Analytics",
+          "Now Assist for ITSM",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "sj.high_frequency_noise",
+      "analyzer": "scheduled_job_analyzer",
+      "check_id": "high_frequency_noise",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scheduled jobs running more frequently than every 5 minutes generate synthetic event bursts that inflate Process Mining event logs and degrade AIOps anomaly detection baselines.",
+      "locked": false,
+      "config": {
+        "table": "sysauto_script",
+        "fields": "name,run_type,run_period,active",
+        "query": "active=true^run_type=periodically^run_period<300",
+        "limit": 500,
+        "title": "{count} High-Frequency Scheduled Jobs (<5 min interval)",
+        "severity": "medium",
+        "description": "Jobs with sub-5-minute execution intervals create high-frequency event bursts that inflate Process Mining conformance logs and skew AIOps anomaly detection frequency baselines. AI-generated process recommendations reflect scheduled automation patterns rather than genuine human workflow behavior. These jobs also compete for MID Server capacity used by Discovery and AIOps collection tasks.",
+        "remediation": "Audit sub-5-minute scheduled jobs and consolidate into event-driven Flow Designer triggers where possible. Migrate polling patterns to table-based event triggers using Business Rules or platform event subscriptions.",
+        "ai_products_blocked": [
+          "Process Mining",
+          "AIOps (ITOM AIOps)",
+          "Flow Analytics",
+          "Performance Analytics"
+        ]
+      }
+    },
+    {
+      "id": "sj.legacy_invisible_to_flow_analytics",
+      "analyzer": "scheduled_job_analyzer",
+      "check_id": "legacy_invisible_to_flow_analytics",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Legacy sysauto_script jobs execute outside the Flow Designer execution framework and generate no flow execution records, making their automation invisible to Flow Analytics and AIOps capacity models.",
+      "locked": false,
+      "config": {
+        "table": "sysauto_script",
+        "fields": "name,active,sys_class_name,run_type,script",
+        "query": "active=true^sys_class_name=sysauto_script",
+        "limit": 500,
+        "title": "{count} Legacy Script-Based Scheduled Jobs",
+        "severity": "medium",
+        "description": "Legacy sysauto_script jobs do not produce sys_flow_log execution records consumed by Flow Analytics, leaving significant automation volume invisible to flow performance dashboards and AIOps capacity planning. This creates a blind spot where a large portion of platform automation cannot be measured or governed through AI Control Tower. Migrating these to Flow Designer Scheduled Flows makes their execution trackable.",
+        "remediation": "Inventory all active sysauto_script jobs and create a migration plan to Flow Designer Scheduled Flows. Prioritize jobs that operate on ITSM, HRSD, and CSM task tables as these directly feed Now Assist context and Process Mining event logs.",
+        "ai_products_blocked": [
+          "Flow Analytics",
+          "AIOps (ITOM AIOps)",
+          "Process Mining",
+          "AI Control Tower",
+          "Now Assist for ITSM"
+        ]
+      }
+    },
+    {
+      "id": "sj.bulk_update_bypasses_br",
+      "analyzer": "scheduled_job_analyzer",
+      "check_id": "bulk_update_bypasses_br",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scheduled jobs performing bulk GlideRecord updates without setWorkflow(true) skip business rule execution chains that Now Assist and Predictive Intelligence depend on for field normalization.",
+      "locked": false,
+      "config": {
+        "table": "sysauto_script",
+        "fields": "name,script,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Bulk Update Jobs Potentially Bypassing Business Rules",
+        "severity": "high",
+        "description": "Scheduled jobs executing GlideRecord.updateMultiple() or iterated gr.update() calls without explicit workflow enablement bypass business rule normalization steps that set derived fields consumed by Predictive Intelligence feature vectors. Post-retrieval filtering for 'updateMultiple' or looped 'gr.update()' patterns is required. Corrupted field values from these updates degrade Predictive Intelligence classification accuracy over time.",
+        "remediation": "Audit bulk update jobs and ensure critical normalization business rules are not being bypassed. Replace updateMultiple() patterns with Flow Designer batch subflows that execute with full business rule context. Add explicit setWorkflow(true) where bulk updates must run via script.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Process Mining",
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)"
+        ]
+      }
+    },
+    {
+      "id": "sj.stale_jobs_never_run",
+      "analyzer": "scheduled_job_analyzer",
+      "check_id": "stale_jobs_never_run",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scheduled jobs that have not run in over 90 days indicate stale automation that may hold orphaned locks or connections blocking Workflow Data Fabric sync processes.",
+      "locked": false,
+      "config": {
+        "table": "sysauto_script",
+        "fields": "name,active,run_type,next_action,last_run_time",
+        "query": "active=true^last_run_timeLT-90@dayofweek@ago",
+        "limit": 500,
+        "title": "{count} Stale Scheduled Jobs (No Run in 90+ Days)",
+        "severity": "low",
+        "description": "Active scheduled jobs with no execution in 90+ days represent stale automation that consumes scheduler slots, may hold database connections, and could interfere with Workflow Data Fabric background sync processes. Their presence creates misleading capacity signals for AIOps operational intelligence and adds noise to Flow Analytics automation coverage metrics.",
+        "remediation": "Review all scheduled jobs inactive for 90+ days. Deactivate or delete jobs no longer required. Validate that any job touching integration endpoints or data sync tables is either actively maintained or replaced with an event-driven Flow Designer trigger.",
+        "ai_products_blocked": [
+          "Workflow Data Fabric",
+          "Flow Analytics",
+          "AIOps (ITOM AIOps)",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "ui.state_transition_outside_flow",
+      "analyzer": "ui_action_analyzer",
+      "check_id": "state_transition_outside_flow",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "UI Actions that directly set state field values via GlideRecord create parallel state-transition paths that AI Agents cannot observe, causing conflicting state assumptions in multi-step orchestration.",
+      "locked": false,
+      "config": {
+        "table": "sys_ui_action",
+        "fields": "name,table,action_name,script,active,form_button",
+        "query": "active=true^form_button=true",
+        "limit": 500,
+        "title": "{count} UI Actions with Direct State Transitions",
+        "severity": "critical",
+        "description": "Form-button UI Actions that set state fields directly via script create state-transition paths invisible to Flow Designer and AI Agent Orchestrator. Post-retrieval filtering for state field assignment patterns in script body is required. When AI Agents attempt to transition records through governed flow paths, these parallel UI-driven transitions cause state conflicts and orphaned workflow executions.",
+        "remediation": "Replace direct state-setting UI Action scripts with Flow Designer flow triggers. Register state transitions in the State Flow configuration so AI Agents and Now Assist can enumerate valid transitions. Retire UI Actions that duplicate transitions already governed by Flow Designer.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (CSM)",
+          "AI Agents (HRSD)",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "ui.high_density_core_tables",
+      "analyzer": "ui_action_analyzer",
+      "check_id": "high_density_core_tables",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Tables with more than 15 active UI Actions present an ambiguous action surface that degrades Now Assist next-best-action recommendation confidence and increases AI Agent action selection latency.",
+      "locked": false,
+      "config": {
+        "table": "sys_ui_action",
+        "fields": "name,table,active,form_button,list_action",
+        "query": "active=true^tableINincident,sc_req_item,sn_hr_core_case,sn_customerservice_case,change_request",
+        "limit": 500,
+        "title": "{count} UI Actions on Core AI-Targeted Tables",
+        "severity": "medium",
+        "description": "A high count of active UI Actions on incident, request, HR case, customer case, and change tables creates an ambiguous action surface that Now Assist recommendation models must resolve at runtime. When more than 15 actions are present, Now Assist next-best-action confidence scores drop measurably and AI Agent action enumeration latency increases. Redundant or overlapping UI Actions also confuse Process Mining activity classification.",
+        "remediation": "Audit UI Actions on core task tables and deactivate or consolidate redundant actions. Align remaining UI Actions to Flow Designer-backed operations so AI Agents can invoke them programmatically. Target fewer than 10 active form-button UI Actions per table.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "Now Assist for HRSD",
+          "AI Agents (ITSM)",
+          "AI Agents (CSM)",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "ui.client_script_heavy_actions",
+      "analyzer": "ui_action_analyzer",
+      "check_id": "client_script_heavy_actions",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "UI Actions with substantial client-side JavaScript logic execute only in browser context and cannot be invoked by Virtual Agent server-side topic scripts or AI Agent REST-based action execution.",
+      "locked": false,
+      "config": {
+        "table": "sys_ui_action",
+        "fields": "name,table,client,script,active",
+        "query": "active=true^client=true",
+        "limit": 500,
+        "title": "{count} Client-Side UI Actions (AI Agent Incompatible)",
+        "severity": "high",
+        "description": "UI Actions flagged as client-side rely on browser DOM and GlideForm APIs that do not exist in Virtual Agent topic execution or AI Agent Orchestrator server-side action contexts. Post-retrieval filtering for substantial client-side logic (g_form, GlideForm references) is required. When Virtual Agent or AI Agents attempt to trigger these actions, execution silently fails with no user-visible error, breaking conversational fulfillment flows.",
+        "remediation": "Refactor client-side UI Actions to separate server-side and client-side concerns. Create a server-side script action invokable by Flow Designer and expose UI feedback separately. Register the server-side logic as an AI Agent Studio action for direct invocation.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "AI Agents (ITSM)",
+          "AI Agents (CSM)",
+          "AI Agents (HRSD)",
+          "AI Agent Studio",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "ui.glidemodal_input_pattern",
+      "analyzer": "ui_action_analyzer",
+      "check_id": "glidemodal_input_pattern",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "UI Actions using GlideModal or GlideDialogWindow to collect user input depend on browser modal rendering that is unavailable in Now Assist panel, Virtual Agent, and AI Agent execution contexts.",
+      "locked": false,
+      "config": {
+        "table": "sys_ui_action",
+        "fields": "name,table,client,script,active",
+        "query": "active=true^client=true",
+        "limit": 500,
+        "title": "{count} UI Actions Using GlideModal Input (AI Panel Incompatible)",
+        "severity": "high",
+        "description": "UI Actions that open GlideModal or GlideDialogWindow dialogs to collect user input are incompatible with the Now Assist side panel, EmployeeWorks interface, and AI Agent headless invocation contexts. Post-retrieval filtering for 'GlideModal' or 'GlideDialogWindow' in script body is required. These patterns cause complete action failure when invoked through AI surfaces because no browser modal can be rendered.",
+        "remediation": "Replace GlideModal input collection with Flow Designer flow inputs or catalog variable sets that can be rendered by Virtual Agent and EmployeeWorks. Register the refactored flow as an AI Agent Studio action so Now Assist can surface it inline.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "Now Assist for HRSD",
+          "Virtual Agent",
+          "AI Agent Studio",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "ui.list_actions_bulk_incompatible",
+      "analyzer": "ui_action_analyzer",
+      "check_id": "list_actions_bulk_incompatible",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "List-type UI Actions that process selected records via client-side loops cannot be executed by Now Assist bulk operation APIs which require server-side batch action registration.",
+      "locked": false,
+      "config": {
+        "table": "sys_ui_action",
+        "fields": "name,table,list_action,script,active",
+        "query": "active=true^list_action=true",
+        "limit": 500,
+        "title": "{count} List UI Actions (Incompatible with Now Assist Bulk Operations)",
+        "severity": "medium",
+        "description": "List-type UI Actions process selections through client-side JavaScript loops referencing g_list, which is unavailable in Now Assist bulk action APIs and AI Agent batch processing contexts. These actions cannot be discovered or invoked by AI surfaces that need to process multiple records programmatically. Their presence as the only bulk-action mechanism blocks Now Assist from offering bulk resolution or assignment suggestions.",
+        "remediation": "Migrate list UI Action logic to Flow Designer flows with a 'Run for each' loop pattern or a batch catalog task. Register the flow as a bulk-capable AI Agent Studio action to enable Now Assist bulk operation support on the target table.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator"
+        ]
+      }
+    },
+    {
+      "id": "dp.mandatory_fields_block_ai_writes",
+      "analyzer": "data_policy_analyzer",
+      "check_id": "mandatory_fields_block_ai_writes",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Data policies marking fields as mandatory in all contexts block Now Assist and AI Agent record updates when the AI surface cannot supply a value for that field from available context.",
+      "locked": false,
+      "config": {
+        "table": "sys_data_policy2",
+        "fields": "name,active,model_table,conditions",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Active Data Policies with Mandatory Field Rules",
+        "severity": "critical",
+        "description": "Data policies enforcing mandatory field requirements apply in all execution contexts including REST API calls made by Now Assist and AI Agent record update actions. When an AI surface attempts to update a record without supplying a value for a mandatory-policy field, the update is silently rejected or throws a platform error surfacing as a generic AI failure. This is one of the most common silent blockers of Now Assist write operations across ITSM, HRSD, and CSM.",
+        "remediation": "Review all active data policies and add condition scripts that exclude REST API and Flow Designer execution contexts using gs.getSession().isInteractive(). For fields required only in UI context, move enforcement to client scripts rather than data policies.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator"
+        ]
+      }
+    },
+    {
+      "id": "dp.readonly_on_ai_write_fields",
+      "analyzer": "data_policy_analyzer",
+      "check_id": "readonly_on_ai_write_fields",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Read-only data policies on work_notes, close_notes, and resolution_code fields prevent Now Assist from writing generated content back to records during summarization and resolution workflows.",
+      "locked": false,
+      "config": {
+        "table": "sys_data_policy2",
+        "fields": "name,active,model_table,conditions",
+        "query": "active=true^model_tableINincident,sn_hr_core_case,sn_customerservice_case",
+        "limit": 500,
+        "title": "{count} Data Policies Potentially Locking AI Write Fields",
+        "severity": "critical",
+        "description": "Read-only data policy rules on fields such as work_notes, close_notes, resolution_code, and assignment_group block Now Assist from writing AI-generated summaries and routing decisions back to records. These policies apply across all contexts including the Now Assist REST write path, causing Now Assist suggestions to be generated but never persisted. Post-retrieval review for read-only rules on these specific fields is required.",
+        "remediation": "Add context-aware conditions to data policies that permit writes from the Now Assist integration user and AI Agent execution accounts. Use gs.getSession().isInteractive() or a dedicated integration role check to scope read-only enforcement to UI context only.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)"
+        ]
+      }
+    },
+    {
+      "id": "dp.form_context_conditions_fail_in_rest",
+      "analyzer": "data_policy_analyzer",
+      "check_id": "form_context_conditions_fail_in_rest",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Data policy condition scripts referencing g_form or current.isActionName() evaluate incorrectly in REST and Flow Designer execution contexts, causing unpredictable field enforcement for AI operations.",
+      "locked": false,
+      "config": {
+        "table": "sys_data_policy2",
+        "fields": "name,active,model_table,conditions,script",
+        "query": "active=true^use_scripts=true",
+        "limit": 500,
+        "title": "{count} Data Policies with Script Conditions (REST/Flow Context Risk)",
+        "severity": "high",
+        "description": "Data policies using condition scripts that reference form-only APIs (g_form, current.isActionName without correct null guard) produce unpredictable enforcement during Now Assist REST calls or AI Agent Flow Designer execution. The condition may throw a JavaScript error or evaluate to an unintended value, causing fields to be incorrectly locked or unlocked during AI-driven record updates. This class of bug is especially difficult to diagnose because enforcement appears correct in browser testing.",
+        "remediation": "Audit all data policy condition scripts for form-context API usage. Refactor conditions using server-safe checks only (gs.getSession().isInteractive(), current.operation(), session role checks). Test policies explicitly against REST API execution using a dedicated integration test user.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agent Orchestrator",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "dp.duplicate_br_validation",
+      "analyzer": "data_policy_analyzer",
+      "check_id": "duplicate_br_validation",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Data policies duplicating Business Rule field validation create double-enforcement that causes AI Agent decision chains to fail when the second enforcement layer rejects an update the first layer approved.",
+      "locked": false,
+      "config": {
+        "table": "sys_data_policy2",
+        "fields": "name,active,model_table",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Active Data Policies (Review for BR Duplication)",
+        "severity": "medium",
+        "description": "When data policies enforce the same field constraints as active business rules on the same table, AI Agent write operations pass business rule validation but are then rejected by the data policy layer, creating non-deterministic update failures. This dual-enforcement pattern makes AI Agent decision chain retry logic unreliable and complicates Now Assist error reporting to end users. A full cross-reference of data policy rules against business rule field checks is required as post-retrieval analysis.",
+        "remediation": "Consolidate field validation to a single enforcement layer per field. Prefer business rules for complex conditional logic and data policies for simple UI enforcement. Document which layer owns each field's validation contract and deactivate duplicate policies.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD"
+        ]
+      }
+    },
+    {
+      "id": "cat.items_missing_description",
+      "analyzer": "catalog_analyzer",
+      "check_id": "items_missing_description",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Catalog items without description text cannot be indexed by Now Assist catalog intelligence or surfaced accurately by AI search, degrading self-service deflection rates.",
+      "locked": false,
+      "config": {
+        "table": "sc_cat_item",
+        "fields": "name,short_description,description,active,category",
+        "query": "active=true^descriptionISEMPTY",
+        "limit": 500,
+        "title": "{count} Catalog Items Missing Description",
+        "severity": "high",
+        "description": "Catalog items with empty description fields cannot be semantically indexed by Now Assist catalog intelligence or returned with confidence by AI search. Virtual Agent topic scripts that search the catalog by semantic similarity will exclude these items entirely, reducing self-service coverage. EmployeeWorks service portal also relies on description content to generate recommended items for employees.",
+        "remediation": "Populate description fields on all active catalog items with plain-language explanations of what the item provides, who should use it, and expected fulfillment time. Enable the Now Assist catalog description generator to assist bulk authoring of missing descriptions.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "EmployeeWorks",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "cat.variables_missing_labels",
+      "analyzer": "catalog_analyzer",
+      "check_id": "variables_missing_labels",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Catalog variables without question_text labels cannot be rendered by Virtual Agent conversational intake flows or interpreted by Now Assist for intelligent form pre-population.",
+      "locked": false,
+      "config": {
+        "table": "item_option_new",
+        "fields": "name,question_text,cat_item,type,active",
+        "query": "active=true^question_textISEMPTY",
+        "limit": 500,
+        "title": "{count} Catalog Variables Missing Question Label",
+        "severity": "high",
+        "description": "Catalog variables with empty question_text fields cannot be presented by Virtual Agent during conversational catalog intake because the agent has no natural-language label to display to the user. Now Assist also relies on variable labels to identify which fields to pre-populate based on context from prior conversation turns or incident data. Unlabeled variables cause Virtual Agent flows to silently skip data collection steps, producing incomplete catalog requests.",
+        "remediation": "Add clear, conversational question_text labels to all active catalog variables. Prioritize variables on high-volume catalog items. Review variable sets for inherited items where question_text may have been cleared during cloning.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "EmployeeWorks",
+          "AI Agents (ITSM)"
+        ]
+      }
+    },
+    {
+      "id": "cat.items_no_associated_flow",
+      "analyzer": "catalog_analyzer",
+      "check_id": "items_no_associated_flow",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Catalog items with no Flow Designer fulfillment flow cannot be fulfilled by AI Agents and block Now Assist from completing end-to-end request fulfillment on behalf of users.",
+      "locked": false,
+      "config": {
+        "table": "sc_cat_item",
+        "fields": "name,active,flow_designer_flow,workflow",
+        "query": "active=true^flow_designer_flowISEMPTY^workflowISEMPTY",
+        "limit": 500,
+        "title": "{count} Catalog Items with No Fulfillment Flow",
+        "severity": "critical",
+        "description": "Catalog items without a Flow Designer flow or legacy workflow cannot be fulfilled programmatically by AI Agents or through Now Assist end-to-end request handling. When a user requests such an item through Virtual Agent or EmployeeWorks, the request is created but fulfillment stalls with no automated processing. This breaks AI Agent fulfillment chains and prevents Now Assist from offering guaranteed resolution timelines.",
+        "remediation": "Associate a Flow Designer fulfillment flow with every active catalog item. Migrate items still using legacy workflows to Flow Designer flows. Prioritize high-volume and SLA-sensitive items for immediate flow association.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Virtual Agent",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "cat.complex_variable_sets",
+      "analyzer": "catalog_analyzer",
+      "check_id": "complex_variable_sets",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Catalog items with more than 20 variables or deeply nested variable sets overwhelm Virtual Agent conversational intake and block EmployeeWorks streamlined self-service rendering.",
+      "locked": false,
+      "config": {
+        "table": "sc_cat_item",
+        "fields": "name,active,category",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Catalog Items (Review for Variable Set Complexity)",
+        "severity": "medium",
+        "description": "Catalog items with large numbers of variables or complex container/multi-row variable set structures degrade Virtual Agent conversational intake quality because the agent must ask a long sequence of questions, causing conversation abandonment. Post-retrieval join against item_option_new to count variables per item is required. EmployeeWorks adaptive card rendering also has practical limits on variable set complexity that cause items to render incompletely.",
+        "remediation": "Reduce catalog item variable count to fewer than 15 per item. Split complex items into a multi-step ordering flow using Flow Designer with conditional branching. Test rendering in both Virtual Agent and EmployeeWorks before publishing.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "EmployeeWorks",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "AI Agents (ITSM)"
+        ]
+      }
+    },
+    {
+      "id": "kb.high_draft_retired_ratio",
+      "analyzer": "knowledge_analyzer",
+      "check_id": "high_draft_retired_ratio",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Knowledge bases where more than 30% of articles are in draft or retired state reduce the usable corpus available to Now Assist Search and degrade Context Engine grounding quality.",
+      "locked": false,
+      "config": {
+        "table": "kb_knowledge",
+        "fields": "number,short_description,workflow_state,kb_knowledge_base,sys_updated_on",
+        "query": "workflow_stateINdraft,retired",
+        "limit": 500,
+        "title": "{count} Draft or Retired Knowledge Articles",
+        "severity": "high",
+        "description": "A high proportion of draft and retired articles reduces the searchable corpus available to Now Assist Search and Context Engine article grounding. Draft articles are not indexed for AI search, while retired articles can appear in training data if not properly excluded, introducing stale information into Now Assist responses. This ratio is a leading indicator of knowledge hygiene debt that directly degrades AI response accuracy.",
+        "remediation": "Implement a knowledge lifecycle governance process. Publish or archive draft articles older than 30 days. Purge retired articles from active knowledge bases or move them to an archive KB excluded from Now Assist indexing. Enable automated review reminders for article owners.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Context Engine",
+          "Virtual Agent",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "kb.empty_knowledge_bases",
+      "analyzer": "knowledge_analyzer",
+      "check_id": "empty_knowledge_bases",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Knowledge bases with zero published articles provide no source content for Now Assist Search or AI Agent context grounding, causing AI responses to fall back to generic platform defaults.",
+      "locked": false,
+      "config": {
+        "table": "kb_knowledge_base",
+        "fields": "title,active,sys_id,kb_managers",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Active Knowledge Bases (Review for Zero Published Articles)",
+        "severity": "medium",
+        "description": "Active knowledge bases with no published articles represent empty AI knowledge sources that Now Assist Search and Virtual Agent topic resolution will query but receive no results from. Post-retrieval join against kb_knowledge count per knowledge base is required to identify empty bases. AI Agents attempting to ground responses against these bases will fall through to generic answers, degrading domain-specific response quality.",
+        "remediation": "Either populate empty active knowledge bases with seeded articles or deactivate them to remove them from Now Assist and Virtual Agent search scope. Define a minimum viable article count threshold (e.g., 10 published articles) before a knowledge base is eligible for AI product indexing.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "Context Engine",
+          "AI Agents (ITSM)"
+        ]
+      }
+    },
+    {
+      "id": "kb.articles_missing_short_description",
+      "analyzer": "knowledge_analyzer",
+      "check_id": "articles_missing_short_description",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Knowledge articles without a short_description field cannot be indexed by Predictive Intelligence similarity models or returned as titled results by Now Assist Search.",
+      "locked": false,
+      "config": {
+        "table": "kb_knowledge",
+        "fields": "number,short_description,workflow_state,kb_knowledge_base",
+        "query": "workflow_state=published^short_descriptionISEMPTY",
+        "limit": 500,
+        "title": "{count} Published Articles Missing Short Description",
+        "severity": "high",
+        "description": "Published knowledge articles without a short_description value cannot be indexed by Predictive Intelligence similarity clustering or returned with meaningful titles in Now Assist Search results. Virtual Agent topic scripts that surface knowledge articles in responses also depend on short_description for the article card title. Articles missing this field appear as blank-titled results or are excluded entirely from AI product indexing.",
+        "remediation": "Generate short descriptions for all published articles missing this field. Enable the Now Assist knowledge authoring assistant to bulk-generate short descriptions from article body content. Add a mandatory short_description validation to the knowledge article publish workflow.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Predictive Intelligence",
+          "Virtual Agent",
+          "Context Engine"
+        ]
+      }
+    },
+    {
+      "id": "kb.articles_missing_taxonomy_tags",
+      "analyzer": "knowledge_analyzer",
+      "check_id": "articles_missing_taxonomy_tags",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Knowledge articles without category or tag assignments cannot be classified by Predictive Intelligence topic models or filtered by domain in Now Assist Search faceted results.",
+      "locked": false,
+      "config": {
+        "table": "kb_knowledge",
+        "fields": "number,short_description,category,topic,workflow_state",
+        "query": "workflow_state=published^categoryISEMPTY",
+        "limit": 500,
+        "title": "{count} Published Articles Missing Category/Taxonomy",
+        "severity": "medium",
+        "description": "Knowledge articles without category or taxonomy tag assignments cannot be included in Predictive Intelligence topic classification training or filtered by domain in Now Assist Search faceted results. This degrades AI-powered search precision for domain-specific queries in ITSM, HRSD, and CSM contexts. Virtual Agent topic resolution also uses article category to narrow search scope and improve response relevance.",
+        "remediation": "Assign category and topic tags to all published articles. Use the Now Assist article categorization suggestion feature to bulk-classify existing articles. Enforce category selection in the article authoring workflow before publish is permitted.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "Context Engine"
+        ]
+      }
+    },
+    {
+      "id": "kb.kb_not_flagged_searchable",
+      "analyzer": "knowledge_analyzer",
+      "check_id": "kb_not_flagged_searchable",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Knowledge bases not included in Now Assist or Virtual Agent search source configuration are invisible to AI product indexing regardless of article quality or volume.",
+      "locked": false,
+      "config": {
+        "table": "kb_knowledge_base",
+        "fields": "title,active,disable_suggesting,sys_id",
+        "query": "active=true^disable_suggesting=true",
+        "limit": 500,
+        "title": "{count} Knowledge Bases with AI Suggestions Disabled",
+        "severity": "high",
+        "description": "Knowledge bases with disable_suggesting set to true are excluded from Now Assist Search indexing and Virtual Agent article suggestion features, regardless of article count or quality. This is a common misconfiguration that causes entire knowledge domains to be invisible to AI products. Organizations with multiple knowledge bases often discover that only one or two are actually contributing to AI responses.",
+        "remediation": "Review all active knowledge bases and enable article suggestions for those containing content appropriate for AI product consumption. Validate that the Now Assist Search source configuration explicitly includes all intended knowledge bases. Test article surfacing through the Now Assist panel after enabling.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "Context Engine",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "va.legacy_nlu_topics",
+      "analyzer": "virtual_agent_analyzer",
+      "check_id": "legacy_nlu_topics",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Legacy NLU-based Virtual Agent topics using keyword and entity extraction models are incompatible with the Now Assist Conversational LLM pipeline and cannot be orchestrated by AI Agent Orchestrator.",
+      "locked": false,
+      "config": {
+        "table": "sys_cs_topic",
+        "fields": "name,active,topic_type,sys_updated_on",
+        "query": "active=true^topic_typeINnlu_intent,nlu_nlu_intent",
+        "limit": 500,
+        "title": "{count} Legacy NLU Virtual Agent Topics",
+        "severity": "high",
+        "description": "Topics built on legacy NLU intent models use keyword extraction and entity slot-filling that cannot be invoked or orchestrated by the Now Assist Conversational LLM pipeline or AI Agent Orchestrator. These topics create a split conversational surface producing inconsistent user experiences. AI Control Tower governance dashboards cannot measure LLM quality metrics for legacy NLU topic interactions.",
+        "remediation": "Migrate legacy NLU topics to Now Assist Conversational topic format using the Topic Migration utility. Prioritize high-volume topics first. Validate migrated topic intent coverage and retrain ML solutions after migration.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agent Orchestrator",
+          "AI Control Tower",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "va.untrained_ml_solutions",
+      "analyzer": "virtual_agent_analyzer",
+      "check_id": "untrained_ml_solutions",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Virtual Agent ML solution definitions that have never been trained or are in a failed training state prevent intent routing from functioning and block Now Assist response generation for those topic domains.",
+      "locked": false,
+      "config": {
+        "table": "sys_cs_ml_solution",
+        "fields": "name,active,ml_solution_type,state,last_action_date",
+        "query": "active=true^stateINuntrained,failed",
+        "limit": 500,
+        "title": "{count} Untrained or Failed ML Solutions",
+        "severity": "critical",
+        "description": "Virtual Agent ML solution definitions in untrained or failed state cannot route user utterances to correct topics, causing all matched conversations to fall through to the catch-all topic or return no response. These broken ML solutions also prevent Predictive Intelligence from using Virtual Agent training data for related classification models. Now Assist Conversational depends on healthy ML solution routing to hand off intents to appropriate fulfillment flows.",
+        "remediation": "Identify all active ML solutions in untrained or failed state and initiate training jobs. Ensure adequate labeled training data (minimum 20 utterances per intent) is available before retraining. Schedule periodic automated retraining via Scheduled Flow to maintain model freshness.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Predictive Intelligence",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agent Orchestrator",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "va.topics_no_fulfillment_flow",
+      "analyzer": "virtual_agent_analyzer",
+      "check_id": "topics_no_fulfillment_flow",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Virtual Agent topics that collect user information but have no linked Flow Designer fulfillment flow create dead-end conversations that cannot be completed by AI Agents.",
+      "locked": false,
+      "config": {
+        "table": "sys_cs_topic",
+        "fields": "name,active,topic_type,sys_updated_on",
+        "query": "active=true^topic_typeNOTINfaq,chitchat",
+        "limit": 500,
+        "title": "{count} Action Topics with No Fulfillment Flow (Review Required)",
+        "severity": "high",
+        "description": "Virtual Agent action topics that collect user input but do not invoke a Flow Designer fulfillment flow terminate conversations without completing the requested action, forcing agent escalation for every interaction. Post-retrieval analysis of topic script blocks for Flow Designer invocation is required. AI Agents cannot extend or complete these topics autonomously, and AI Agent Orchestrator cannot chain them into multi-step fulfillment sequences.",
+        "remediation": "Associate a Flow Designer fulfillment flow with every active action topic. Replace script-block fulfillment logic with Flow subflow invocations so AI Agent Orchestrator can intercept and extend fulfillment. Prioritize topics with high conversation volume.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "va.draft_topics_never_published",
+      "analyzer": "virtual_agent_analyzer",
+      "check_id": "draft_topics_never_published",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Virtual Agent topics in draft state are invisible to EmployeeWorks, Now Assist Conversational, and AI Agent Orchestrator topic enumeration, leaving intent coverage gaps in the conversational AI surface.",
+      "locked": false,
+      "config": {
+        "table": "sys_cs_topic",
+        "fields": "name,active,published,sys_updated_on",
+        "query": "active=true^published=false",
+        "limit": 500,
+        "title": "{count} Unpublished Virtual Agent Topics",
+        "severity": "medium",
+        "description": "Active Virtual Agent topics that have never been published are invisible to EmployeeWorks conversation routing, Now Assist Conversational intent detection, and AI Agent Orchestrator topic enumeration. These unpublished topics represent intent coverage gaps where user requests that should be handled by AI are instead escalated to live agents. They may also represent partially built fulfillment logic that becomes a maintenance liability.",
+        "remediation": "Review all active unpublished topics and either publish them after completing fulfillment logic or deactivate them. Establish a topic review process where draft topics must be published or deactivated within 30 days of creation.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "EmployeeWorks",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "AI Agent Orchestrator",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "va.no_fallback_intent",
+      "analyzer": "virtual_agent_analyzer",
+      "check_id": "no_fallback_intent",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Virtual Agent topic configurations without a fallback or default intent cause AI Agent Orchestrator handoff failures when utterances cannot be matched to a trained topic.",
+      "locked": false,
+      "config": {
+        "table": "sys_cs_topic",
+        "fields": "name,active,topic_type",
+        "query": "active=true^topic_type=default",
+        "limit": 500,
+        "title": "{count} Default/Fallback Virtual Agent Topics",
+        "severity": "high",
+        "description": "Virtual Agent configurations that lack a properly configured fallback or default intent topic cause AI Agent Orchestrator to receive unhandled handoff exceptions when user utterances cannot be matched. Without a fallback, the conversation terminates with a platform error rather than gracefully escalating to a live agent or returning a helpful disambiguation response. Now Assist Conversational also depends on fallback handling to gracefully acknowledge out-of-scope requests.",
+        "remediation": "Configure a default topic for each active Virtual Agent application that provides a graceful fallback response, offers alternative intents, and optionally escalates to a live agent or Now Assist session. Register the fallback handler with AI Agent Orchestrator as the terminal handoff target for unmatched intents.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "cmdb.missing_required_attributes",
+      "analyzer": "cmdb_analyzer",
+      "check_id": "missing_required_attributes",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "CIs missing class-required attributes such as IP address, hostname, or environment cannot be correlated by AIOps event enrichment or used as grounding entities by Context Engine.",
+      "locked": false,
+      "config": {
+        "table": "cmdb_ci",
+        "fields": "name,sys_class_name,ip_address,host_name,environment,sys_updated_on",
+        "query": "sys_class_nameINcmdb_ci_linux_server,cmdb_ci_win_server,cmdb_ci_app_server^ip_addressISEMPTY",
+        "limit": 500,
+        "title": "{count} Server CIs Missing IP Address",
+        "severity": "critical",
+        "description": "Server-class CIs without IP address populated cannot be matched by AIOps event enrichment rules that correlate alerts to infrastructure topology, causing events to remain unassociated with service context. Context Engine also relies on CI attribute completeness to ground AI Agent decisions about infrastructure impact. These attribute gaps produce degraded AIOps alert correlation accuracy and incomplete Now Assist for ITSM incident context.",
+        "remediation": "Run ServiceNow Discovery against all server-class CI populations to populate missing IP address and hostname attributes. Enable CMDB Health dashboards to track attribute completeness by class. Set a minimum completeness threshold of 90% before enabling AIOps event correlation for a CI class.",
+        "ai_products_blocked": [
+          "AIOps (ITOM AIOps)",
+          "Context Engine",
+          "Now Assist for ITSM",
+          "Workflow Data Fabric",
+          "IT Operations Management (ITOM)"
+        ]
+      }
+    },
+    {
+      "id": "cmdb.manual_ci_population",
+      "analyzer": "cmdb_analyzer",
+      "check_id": "manual_ci_population",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "CIs created manually without Discovery source records have unverified attribute accuracy, degrading AIOps topology models and Context Engine relationship traversal used for AI-driven impact analysis.",
+      "locked": false,
+      "config": {
+        "table": "cmdb_ci",
+        "fields": "name,sys_class_name,discovery_source,sys_created_by,sys_updated_on",
+        "query": "discovery_sourceISEMPTY^sys_class_nameINcmdb_ci_linux_server,cmdb_ci_win_server,cmdb_ci_app_server,cmdb_ci_business_app",
+        "limit": 500,
+        "title": "{count} Server/App CIs Created Without Discovery Source",
+        "severity": "high",
+        "description": "CIs without a discovery_source record were created manually and have no automated accuracy verification, meaning their attributes (IP, hostname, relationships) may be stale or incorrect. AIOps event correlation and Context Engine relationship traversal depend on Discovery-verified CI data to produce reliable AI-driven impact assessments. A high proportion of manually created CIs is a leading indicator of CMDB drift that degrades all downstream AI products.",
+        "remediation": "Enable ServiceNow Discovery for all server and application CI classes. Reconcile manually created CIs against Discovery results using the CMDB Reconciliation workspace. Establish a policy that new infrastructure CIs must be created via Discovery or an approved integration, not manual entry.",
+        "ai_products_blocked": [
+          "AIOps (ITOM AIOps)",
+          "Context Engine",
+          "Now Assist for ITSM",
+          "Workflow Data Fabric",
+          "Predictive Intelligence",
+          "IT Operations Management (ITOM)"
+        ]
+      }
+    },
+    {
+      "id": "cmdb.orphaned_relationships",
+      "analyzer": "cmdb_analyzer",
+      "check_id": "orphaned_relationships",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Orphaned cmdb_rel_ci records with null parent or child references corrupt the service topology graph that Workflow Data Fabric uses for cross-system AI agent relationship traversal.",
+      "locked": false,
+      "config": {
+        "table": "cmdb_rel_ci",
+        "fields": "parent,child,type,sys_updated_on",
+        "query": "parentISEMPTY^ORchildISEMPTY",
+        "limit": 500,
+        "title": "{count} Orphaned CMDB Relationship Records",
+        "severity": "high",
+        "description": "Orphaned relationship records in cmdb_rel_ci with null parent or child CI references corrupt the service topology graph that Workflow Data Fabric traverses for cross-system AI Agent relationship queries. Context Engine uses this graph to ground AI Agent decisions about service dependencies and change impact. These orphaned records also cause CMDB Health score degradation that triggers false-negative alerts in AIOps operational dashboards.",
+        "remediation": "Run the CMDB Health Remediation workspace to identify and clean orphaned relationship records. Implement a scheduled integrity check that flags new orphaned relationships for automated cleanup. Review integration scripts that create cmdb_rel_ci records to ensure parent/child reference validation before insert.",
+        "ai_products_blocked": [
+          "AIOps (ITOM AIOps)",
+          "Context Engine",
+          "Workflow Data Fabric",
+          "Now Assist for ITSM",
+          "IT Operations Management (ITOM)"
+        ]
+      }
+    },
+    {
+      "id": "cmdb.stale_discovery_timestamps",
+      "analyzer": "cmdb_analyzer",
+      "check_id": "stale_discovery_timestamps",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "CIs with last_discovered timestamps older than 30 days are considered stale by AIOps and may carry outdated relationship or attribute data that causes incorrect AI-driven alert correlation.",
+      "locked": false,
+      "config": {
+        "table": "cmdb_ci",
+        "fields": "name,sys_class_name,last_discovered,ip_address",
+        "query": "last_discoveredLT-30@dayofweek@ago^sys_class_nameINcmdb_ci_linux_server,cmdb_ci_win_server",
+        "limit": 500,
+        "title": "{count} Server CIs with Stale Discovery (>30 Days)",
+        "severity": "medium",
+        "description": "Server CIs with last_discovered dates older than 30 days carry potentially stale attribute and relationship data that AIOps uses for alert-to-CI correlation and topology-driven impact analysis. When AIOps correlates an alert to a stale CI, the associated service context may be incorrect, causing Now Assist for ITSM to generate incident descriptions referencing outdated infrastructure topology. Context Engine relationship grounding is similarly degraded.",
+        "remediation": "Review Discovery schedule coverage and ensure all production server CI classes are discovered at least every 7 days. Investigate CI populations with last_discovered gaps that may indicate network segmentation or MID Server coverage issues.",
+        "ai_products_blocked": [
+          "AIOps (ITOM AIOps)",
+          "Context Engine",
+          "Now Assist for ITSM",
+          "IT Operations Management (ITOM)",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "cmdb.low_health_score_critical_classes",
+      "analyzer": "cmdb_analyzer",
+      "check_id": "low_health_score_critical_classes",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "CMDB CI classes with health scores below 70% on completeness or correctness dimensions degrade the foundational data quality that all AIOps correlation and Context Engine grounding depends upon.",
+      "locked": false,
+      "config": {
+        "table": "cmdb_health_summary",
+        "fields": "ci_class,completeness_score,correctness_score,compliance_score,sys_updated_on",
+        "query": "completeness_scoreLT70",
+        "limit": 500,
+        "title": "{count} CI Classes with Low Completeness Score (<70%)",
+        "severity": "critical",
+        "description": "CI classes with CMDB Health completeness scores below 70% indicate that a significant portion of CIs in that class are missing required attributes. AIOps event enrichment, Context Engine topology traversal, and Now Assist for ITSM incident context generation all depend on well-populated CI records. Below 70% completeness, AI correlation and grounding quality degrades to the point where AI-generated recommendations become unreliable.",
+        "remediation": "Use the CMDB Health Remediation workspace to identify specific attributes driving low completeness scores per CI class. Prioritize Discovery configuration improvements for the lowest-scoring classes. Set a target of 85% completeness before enabling AI-driven features that depend on a given CI class.",
+        "ai_products_blocked": [
+          "AIOps (ITOM AIOps)",
+          "Context Engine",
+          "Now Assist for ITSM",
+          "Workflow Data Fabric",
+          "IT Operations Management (ITOM)",
+          "IT Asset Management (ITAM)"
+        ]
+      }
+    },
+    {
+      "id": "fl.flows_no_error_handler",
+      "analyzer": "flow_analyzer",
+      "check_id": "flows_no_error_handler",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Active Flow Designer flows without error handlers produce silent failures that prevent AI Agent Orchestrator from detecting execution exceptions and triggering retry or escalation logic.",
+      "locked": false,
+      "config": {
+        "table": "sys_hub_flow",
+        "fields": "name,active,sys_scope,internal_name,sys_updated_on",
+        "query": "active=true^sys_class_name=sys_hub_flow",
+        "limit": 500,
+        "title": "{count} Active Flows Without Error Handler (Review Required)",
+        "severity": "high",
+        "description": "Flow Designer flows without configured error handlers fail silently when exceptions occur, returning no structured error payload to AI Agent Orchestrator retry logic. Post-retrieval analysis of flow composition for error handler blocks is required. When AI Agent Orchestrator invokes a flow that fails without an error handler, the agent cannot distinguish between a successful no-op and an actual execution failure, breaking multi-step workflow reliability.",
+        "remediation": "Add error handler blocks to all active flows invoked by AI Agents or Now Assist. Error handlers should log structured failure details, notify relevant owners, and return a standardized error schema that AI Agent Orchestrator can parse for retry decision logic.",
+        "ai_products_blocked": [
+          "AI Agent Orchestrator",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Now Assist for ITSM",
+          "Flow Analytics"
+        ]
+      }
+    },
+    {
+      "id": "fl.deprecated_legacy_actions",
+      "analyzer": "flow_analyzer",
+      "check_id": "deprecated_legacy_actions",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Flow Designer flows referencing deprecated legacy action types will fail on platform upgrade and cannot be registered as callable actions in AI Agent Studio.",
+      "locked": false,
+      "config": {
+        "table": "sys_hub_action_type_definition",
+        "fields": "name,active,deprecated,sys_scope",
+        "query": "deprecated=true^active=true",
+        "limit": 500,
+        "title": "{count} Deprecated Flow Action Definitions Still Active",
+        "severity": "critical",
+        "description": "Flows referencing action type definitions marked as deprecated will fail silently or throw runtime errors on the next platform upgrade, and cannot be registered as invokable actions in AI Agent Studio. AI Agent Orchestrator action catalogs built on deprecated action types produce non-deterministic execution results. These represent a high-priority upgrade risk for any organization running AI Agents in production.",
+        "remediation": "Identify all flows using deprecated action type definitions and replace with their supported successors. Use the Flow Designer upgrade preview tool to flag deprecated action usage before upgrading. Re-register updated flows as AI Agent Studio actions after remediation.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Now Assist for Creator (App Engine)"
+        ]
+      }
+    },
+    {
+      "id": "fl.hardcoded_sysids_in_subflows",
+      "analyzer": "flow_analyzer",
+      "check_id": "hardcoded_sysids_in_subflows",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Subflows containing hardcoded sys_id references break AI Agent portability across instances and prevent Context Engine from resolving dynamic record relationships at runtime.",
+      "locked": false,
+      "config": {
+        "table": "sys_hub_flow",
+        "fields": "name,active,sys_scope,internal_name",
+        "query": "active=true^sys_class_name=sys_hub_flow",
+        "limit": 500,
+        "title": "{count} Flows/Subflows (Review for Hardcoded sys_ids)",
+        "severity": "high",
+        "description": "Subflows containing hardcoded sys_id strings reference specific records in a single instance, breaking AI Agent portability when flows are promoted across environments. Post-retrieval analysis of flow JSON for 32-char hex string literals embedded as static values is required. Context Engine cannot resolve dynamic record relationships when entity references are hardcoded rather than passed as dynamic flow inputs.",
+        "remediation": "Replace all hardcoded sys_id references in subflows with dynamic input variables or platform-resolved references (e.g., by name lookup or system property). Enforce a no-hardcoded-sys_id rule in flow code review processes and update set promotion gates.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "Context Engine",
+          "AI Agents (ITSM)",
+          "Now Assist for Creator (App Engine)",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "fl.high_complexity_flows",
+      "analyzer": "flow_analyzer",
+      "check_id": "high_complexity_flows",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Flows with excessive action step counts exceed AI Agent Orchestrator execution trace limits and generate incomplete audit records in AI Control Tower governance dashboards.",
+      "locked": false,
+      "config": {
+        "table": "sys_hub_flow",
+        "fields": "name,active,sys_scope,internal_name,sys_updated_on",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Active Flows (Review for Excessive Action Count)",
+        "severity": "medium",
+        "description": "Flows with very high action step counts generate execution trace records that exceed AI Agent Orchestrator trace buffer limits, causing incomplete audit logs in AI Control Tower and degraded execution monitoring. Post-retrieval analysis of flow action count via flow composition metadata is required. These flows also create long critical-path execution times that degrade Now Assist response latency when invoked inline during a user session.",
+        "remediation": "Decompose flows exceeding 30 action steps into modular subflows with well-defined input/output contracts. Register each subflow independently in AI Agent Studio to enable granular execution tracing. Measure AI Control Tower execution trace completeness before and after decomposition.",
+        "ai_products_blocked": [
+          "AI Agent Orchestrator",
+          "AI Control Tower",
+          "AI Agent Studio",
+          "Flow Analytics",
+          "Now Assist for ITSM",
+          "Now Assist for Creator (App Engine)"
+        ]
+      }
+    },
+    {
+      "id": "fl.missing_io_schema",
+      "analyzer": "flow_analyzer",
+      "check_id": "missing_io_schema",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Flow Designer flows without defined input and output variable schemas cannot be introspected by AI Agent Studio or used by Context Engine for data lineage tracking.",
+      "locked": false,
+      "config": {
+        "table": "sys_hub_flow",
+        "fields": "name,active,sys_scope,internal_name",
+        "query": "active=true^sys_class_name=sys_hub_flow",
+        "limit": 500,
+        "title": "{count} Active Flows (Review for Missing I/O Schema)",
+        "severity": "high",
+        "description": "Flow Designer flows without explicit input and output variable schema definitions cannot be auto-registered as typed actions in AI Agent Studio, preventing AI Agent Orchestrator from understanding what data the flow requires and returns. Post-retrieval analysis of flow variable definitions is required. Context Engine data lineage tracking also depends on typed flow I/O schemas to trace how data flows across AI Agent actions in multi-step workflows.",
+        "remediation": "Define explicit typed input and output variables for all flows intended for AI Agent invocation. Use the Flow Designer action schema editor to declare variable types, labels, and optionality. Register schema-complete flows in AI Agent Studio and validate auto-generated action cards before deploying to production AI Agents.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "Context Engine",
+          "Workflow Data Fabric",
+          "Now Assist for Creator (App Engine)",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "br.gliderecord_in_insert_trigger",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "gliderecord_in_insert_trigger",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Business rules executing GlideRecord queries inside before/after insert triggers on high-volume task tables create database contention that delays AI Agent write operations and corrupts transaction timing in Process Mining.",
+      "locked": false,
+      "config": {
+        "table": "sys_script",
+        "fields": "name,collection,when,action_insert,script,active",
+        "query": "active=true^action_insert=true^collectionINincident,sc_req_item,sn_hr_core_case,sn_customerservice_case",
+        "limit": 500,
+        "title": "{count} Insert-Trigger Business Rules on Core Task Tables",
+        "severity": "high",
+        "description": "Business rules with GlideRecord queries inside insert triggers on high-volume task tables create synchronous database round-trips that block the insert transaction and delay AI Agent write confirmations. Post-retrieval filtering for GlideRecord instantiation in script body is required. These delays corrupt Process Mining event timestamps, making AI-generated process cycle time recommendations inaccurate.",
+        "remediation": "Move GlideRecord lookups out of synchronous insert triggers into asynchronous business rules (when=async) or Flow Designer actions. Cache frequently referenced lookup values in system properties or global variables to eliminate per-insert queries.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Process Mining",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM"
+        ]
+      }
+    },
+    {
+      "id": "br.sync_state_modification",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "sync_state_modification",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Synchronous business rules that modify state fields on incident or case records conflict with Now Assist state-transition suggestions, causing race conditions where the AI recommends a transition already overridden by a rule.",
+      "locked": false,
+      "config": {
+        "table": "sys_script",
+        "fields": "name,collection,when,script,active",
+        "query": "active=true^whenINbefore,after^collectionINincident,sn_customerservice_case,sn_hr_core_case",
+        "limit": 500,
+        "title": "{count} Sync Business Rules on Core Case/Incident Tables (Review for State Writes)",
+        "severity": "high",
+        "description": "Synchronous before/after business rules that programmatically set state, incident_state, or case_state fields can override Now Assist state-transition suggestions that were generated immediately before the update. Post-retrieval filtering for state field assignment patterns is required. These race conditions are especially damaging when AI Agents execute multi-step state progression workflows, as intermediate states get silently overridden.",
+        "remediation": "Migrate state-modifying business rule logic to Flow Designer flows with explicit state transition steps. Use the State Flow designer to declare valid transitions so AI Agents and Now Assist can enumerate and respect them.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "br.programmatic_note_injection",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "programmatic_note_injection",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Business rules that programmatically inject text into work_notes or comments fields corrupt the conversational context Now Assist summarization models use to generate incident and case summaries.",
+      "locked": false,
+      "config": {
+        "table": "sys_script",
+        "fields": "name,collection,when,script,active",
+        "query": "active=true^collectionINincident,sn_customerservice_case,sn_hr_core_case,change_request",
+        "limit": 500,
+        "title": "{count} Business Rules on Note-Bearing Tables (Review for Note Injection)",
+        "severity": "medium",
+        "description": "Business rules that programmatically write to work_notes or comments fields inject system-generated text into the conversational record that Now Assist summarization models cannot distinguish from human-authored notes. Post-retrieval filtering for work_notes and comments field assignments in script body is required. This injected text skews AI-generated summaries and corrupts Process Mining event sequencing by adding artificial activity timestamps.",
+        "remediation": "Replace programmatic note injection with structured data fields or Flow Designer logging steps that write to dedicated audit tables rather than the work_notes journal. Where notes must be written, prefix injected text with a machine-readable marker that Now Assist can filter during context assembly.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Process Mining",
+          "AI Agents (ITSM)",
+          "Context Engine"
+        ]
+      }
+    },
+    {
+      "id": "br.recursive_self_referencing",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "recursive_self_referencing",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Business rules containing recursive GlideRecord update patterns on the same table create infinite loop risk that destabilizes AI Agent action execution chains and produces unpredictable record states.",
+      "locked": false,
+      "config": {
+        "table": "sys_script",
+        "fields": "name,collection,when,script,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Business Rules (Review for Recursive Self-Update Patterns)",
+        "severity": "critical",
+        "description": "Business rules containing GlideRecord updates targeting the same table as the triggering rule create recursive execution risk that can exhaust the platform's business rule recursion limit. Post-retrieval filtering for patterns where the script updates the same table defined in the 'collection' field is required. When AI Agents trigger these rules, recursive loops can destabilize entire transaction chains and orphan workflow executions.",
+        "remediation": "Add explicit recursion guards (current.operation() checks, in-progress flags, or current.isNewRecord() conditions) to all business rules that update the same table. Replace recursive patterns with Flow Designer flows that have controlled loop logic and explicit iteration limits.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Flow Analytics"
+        ]
+      }
+    },
+    {
+      "id": "br.inactive_rules_on_ai_tables",
+      "analyzer": "business_rule_analyzer",
+      "check_id": "inactive_rules_on_ai_tables",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Inactive business rules left on AI-critical tables represent shadow normalization logic that was once active, signaling potential gaps in Predictive Intelligence training data consistency over time.",
+      "locked": false,
+      "config": {
+        "table": "sys_script",
+        "fields": "name,collection,when,active,sys_updated_on",
+        "query": "active=false^collectionINincident,sn_customerservice_case,sn_hr_core_case,change_request,sc_req_item",
+        "limit": 500,
+        "title": "{count} Inactive Business Rules on Core AI Tables",
+        "severity": "low",
+        "description": "Inactive business rules on core task tables represent field normalization and routing logic that was previously active and contributed to training data used by Predictive Intelligence models. When these rules were deactivated, the resulting field patterns changed, potentially creating a training data distribution shift that degrades model accuracy over time. These inactive rules also represent technical debt that creates reactivation risk during platform upgrades.",
+        "remediation": "Review all inactive business rules on core task tables. Delete rules that are permanently decommissioned. Assess whether Predictive Intelligence models trained during the period when these rules were active need to be retrained against current data.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "int.hardcoded_credentials_rest",
+      "analyzer": "integration_analyzer",
+      "check_id": "hardcoded_credentials_rest",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "REST message records with credentials stored directly in endpoint URL or HTTP headers cannot be registered as governed connectors in Workflow Data Fabric and block AI Control Tower credential management.",
+      "locked": false,
+      "config": {
+        "table": "sys_rest_message",
+        "fields": "name,rest_endpoint,authentication_type,active",
+        "query": "active=true^authentication_type=basic",
+        "limit": 500,
+        "title": "{count} REST Messages Using Basic Authentication",
+        "severity": "critical",
+        "description": "REST message records using Basic authentication store credentials in plaintext-equivalent formats that cannot be managed by Workflow Data Fabric's governed credential store or AI Control Tower's integration governance layer. AI Agent Studio actions built on these REST messages cannot be registered in AI Control Tower as governed integrations, preventing centralized credential rotation and audit logging of AI Agent external system calls.",
+        "remediation": "Migrate all REST message integrations from Basic auth to OAuth 2.0 or credential alias patterns. Register migrated integrations as Workflow Data Fabric spokes to enable AI Agent Orchestrator cross-system invocation with governed credential management.",
+        "ai_products_blocked": [
+          "AI Control Tower",
+          "AI Agent Orchestrator",
+          "Workflow Data Fabric",
+          "AI Agent Studio",
+          "Now Assist for ITSM",
+          "Now Assist for CSM"
+        ]
+      }
+    },
+    {
+      "id": "int.transform_bypasses_br_chain",
+      "analyzer": "integration_analyzer",
+      "check_id": "transform_bypasses_br_chain",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Import set transformers writing directly to task tables without triggering business rules produce records with unnormalized field values that corrupt Predictive Intelligence training data and Process Mining event logs.",
+      "locked": false,
+      "config": {
+        "table": "sys_transform_map",
+        "fields": "name,target_table,active,run_business_rules",
+        "query": "active=true^run_business_rules=false^target_tableINincident,sc_req_item,change_request,sn_customerservice_case",
+        "limit": 500,
+        "title": "{count} Transform Maps Bypassing Business Rules on Task Tables",
+        "severity": "high",
+        "description": "Import set transform maps with run_business_rules=false write records to task tables without triggering field normalization and routing business rules, producing records with raw imported field values rather than platform-normalized data. These unnormalized records corrupt Predictive Intelligence training feature vectors and introduce synthetic events into Process Mining logs. Now Assist context assembly using these records produces degraded summaries.",
+        "remediation": "Enable run_business_rules on all transform maps targeting task tables unless there is a documented performance justification. For high-volume imports, consider using Flow Designer Import Actions which preserve business rule execution context.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Process Mining",
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "int.deprecated_basic_auth_outbound",
+      "analyzer": "integration_analyzer",
+      "check_id": "deprecated_basic_auth_outbound",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Outbound REST integrations using deprecated Basic Auth patterns cannot be registered as Workflow Data Fabric spokes and are invisible to AI Agent Orchestrator for cross-system action execution.",
+      "locked": false,
+      "config": {
+        "table": "sys_rest_message_fn",
+        "fields": "name,rest_message,http_method,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Outbound REST Message Functions (Review for Auth Pattern)",
+        "severity": "high",
+        "description": "Outbound REST integration functions relying on Basic Auth cannot be onboarded to Workflow Data Fabric as governed integration spokes, leaving their target systems unreachable by AI Agent Orchestrator in cross-system workflows. Post-retrieval cross-reference against the parent sys_rest_message authentication_type is required. Non-spoke integrations are also invisible to AI Control Tower integration health monitoring.",
+        "remediation": "Migrate outbound REST functions to OAuth 2.0 and register them as Workflow Data Fabric integration spokes. Use the Spoke Generator to create AI Agent Studio-compatible action wrappers. Validate spoke registration in AI Control Tower before enabling AI Agent cross-system actions.",
+        "ai_products_blocked": [
+          "AI Agent Orchestrator",
+          "AI Agent Studio",
+          "Workflow Data Fabric",
+          "AI Control Tower",
+          "Now Assist for ITSM",
+          "Now Assist for CSM"
+        ]
+      }
+    },
+    {
+      "id": "int.transform_no_field_validation",
+      "analyzer": "integration_analyzer",
+      "check_id": "transform_no_field_validation",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Import set transformer field maps without data type validation allow malformed values to reach task table fields used as Predictive Intelligence feature inputs, silently degrading model accuracy.",
+      "locked": false,
+      "config": {
+        "table": "sys_transform_entry",
+        "fields": "name,map,target_field,coalesce,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Transform Entries (Review for Missing Type Validation)",
+        "severity": "medium",
+        "description": "Import set transformer field mapping entries without explicit type coercion or validation scripts allow malformed values to populate fields used by Predictive Intelligence as classification features. Post-retrieval analysis for transform entries targeting AI-critical fields (category, priority, assignment_group, state) without coalesce or script validation is required. Malformed feature values silently degrade Predictive Intelligence model accuracy over time.",
+        "remediation": "Add field-level coalesce and validation scripts to transform entries targeting Predictive Intelligence feature fields. Implement a data quality gate in the import set transform map that rejects records with null or invalid values in required fields rather than writing them with bad data.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Now Assist for ITSM",
+          "Now Assist for CSM",
+          "Process Mining",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "int.endpoints_not_wdf_spokes",
+      "analyzer": "integration_analyzer",
+      "check_id": "endpoints_not_wdf_spokes",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "REST message endpoints not registered as Workflow Data Fabric spokes are invisible to AI Agent Orchestrator and cannot be invoked as governed cross-system actions in multi-step AI workflows.",
+      "locked": false,
+      "config": {
+        "table": "sys_rest_message",
+        "fields": "name,rest_endpoint,active,sys_scope",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Active REST Messages (Review for WDF Spoke Registration)",
+        "severity": "medium",
+        "description": "Active REST message records that have not been registered as Workflow Data Fabric integration spokes cannot be invoked by AI Agent Orchestrator during cross-system multi-step workflows, limiting AI Agents to ServiceNow-native actions only. Post-retrieval cross-reference against sys_hub_spoke registration records is required to identify gaps. Organizations with extensive third-party integrations may find a significant portion of their integration estate is invisible to AI Agent cross-system orchestration.",
+        "remediation": "Inventory all active REST message records and prioritize registration of high-value integrations as Workflow Data Fabric spokes using the Spoke Generator. Register resulting spokes as AI Agent Studio actions to make external systems available to AI Agent Orchestrator cross-system workflows.",
+        "ai_products_blocked": [
+          "AI Agent Orchestrator",
+          "Workflow Data Fabric",
+          "AI Agent Studio",
+          "AI Control Tower",
+          "Now Assist for ITSM",
+          "Now Assist for CSM"
+        ]
+      }
+    },
+    {
+      "id": "sa.cross_scope_privilege_escalation",
+      "analyzer": "scoped_app_analyzer",
+      "check_id": "cross_scope_privilege_escalation",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scoped applications using cross-scope access policies to read or write global tables bypass AI Agent Studio's application sandbox, creating unpredictable execution contexts for AI Agent actions.",
+      "locked": false,
+      "config": {
+        "table": "sys_scope",
+        "fields": "name,scope,active,version,sys_updated_on",
+        "query": "active=true^scopeNOTSTARTSWITHglobal^scopeNOTSTARTSWITHsn_",
+        "limit": 500,
+        "title": "{count} Custom Scoped Applications (Review for Cross-Scope Access)",
+        "severity": "high",
+        "description": "Custom scoped applications that access global tables via cross-scope privilege grants operate outside the AI Agent Studio sandboxing model, where actions are expected to run within well-defined application scope boundaries. Post-retrieval analysis of cross-scope access policies (sys_app_cross_scope_privilege) for each custom scoped app is required. These privilege escalations can cause AI Agent Studio actions to behave unpredictably when invoked by AI Agent Orchestrator.",
+        "remediation": "Audit all cross-scope privilege grants for custom scoped applications. Replace global table access patterns with scoped versions of platform APIs or explicit integration interfaces. Register only scope-contained script includes as AI Agent Studio action implementations.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "AI Control Tower",
+          "Context Engine",
+          "App Engine / Creator Workflows"
+        ]
+      }
+    },
+    {
+      "id": "sa.no_public_api_contract",
+      "analyzer": "scoped_app_analyzer",
+      "check_id": "no_public_api_contract",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scoped applications without public script includes or documented API surfaces cannot be safely invoked by AI Agent Orchestrator and are invisible to AI Agent Studio action discovery.",
+      "locked": false,
+      "config": {
+        "table": "sys_scope",
+        "fields": "name,scope,active,short_description",
+        "query": "active=true^short_descriptionISEMPTY^scopeNOTSTARTSWITHsn_",
+        "limit": 500,
+        "title": "{count} Custom Scoped Apps Missing Description/API Contract",
+        "severity": "medium",
+        "description": "Custom scoped applications without a short_description or documented public API contract cannot be discovered by AI Agent Studio for action registration and are invisible to AI Agent Orchestrator's application capability enumeration. Without a published API surface, these apps represent capability islands that AI cannot leverage. Post-retrieval cross-reference against sys_script_include client_callable=true records scoped to these apps is recommended.",
+        "remediation": "Document all custom scoped applications with a short_description summarizing their purpose and API surface. Create at least one public script include per app exposing primary capabilities as callable methods. Register key app methods as AI Agent Studio actions.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "AI Control Tower",
+          "App Engine / Creator Workflows",
+          "Now Assist for Creator (App Engine)"
+        ]
+      }
+    },
+    {
+      "id": "sa.inactive_uncertified_apps_in_prod",
+      "analyzer": "scoped_app_analyzer",
+      "check_id": "inactive_uncertified_apps_in_prod",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Inactive or uncertified scoped applications still loaded on production instances add table and script load overhead that increases Predictive Intelligence training job durations and pollutes Flow Analytics event logs.",
+      "locked": false,
+      "config": {
+        "table": "sys_scope",
+        "fields": "name,scope,active,version,sys_updated_on",
+        "query": "active=false^scopeNOTSTARTSWITHsn_",
+        "limit": 500,
+        "title": "{count} Inactive Custom Scoped Applications on Instance",
+        "severity": "low",
+        "description": "Inactive custom scoped applications that remain installed contribute tables, business rules, and script includes to the platform schema even when not actively running. This schema bloat increases Predictive Intelligence training job scan time and can introduce spurious events into Flow Analytics logs if any residual scheduled jobs or business rules remain partially active. These apps also create upgrade collision risk when they contain modifications to shared platform tables.",
+        "remediation": "Uninstall inactive custom scoped applications that are no longer required. Use the Application Manager to review installed application footprint on production. Maintain a governed application registry tracking active/inactive status and business owner for each custom scoped app.",
+        "ai_products_blocked": [
+          "Predictive Intelligence",
+          "Flow Analytics",
+          "AI Control Tower",
+          "Now Assist for Creator (App Engine)",
+          "App Engine / Creator Workflows"
+        ]
+      }
+    },
+    {
+      "id": "sa.duplicate_ai_capabilities",
+      "analyzer": "scoped_app_analyzer",
+      "check_id": "duplicate_ai_capabilities",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Custom scoped applications implementing summarization, classification, or routing logic that duplicates Now Assist or Predictive Intelligence native capabilities create conflicting AI behavior and double-processing overhead.",
+      "locked": false,
+      "config": {
+        "table": "sys_scope",
+        "fields": "name,scope,active,short_description,version",
+        "query": "active=true^scopeNOTSTARTSWITHsn_",
+        "limit": 500,
+        "title": "{count} Custom Scoped Apps (Review for Duplicate AI Capability)",
+        "severity": "high",
+        "description": "Custom scoped applications that implement text summarization, ticket classification, routing recommendation, or conversational AI capabilities duplicate functionality natively provided by Now Assist and Predictive Intelligence. These duplicate implementations cause conflicting AI outputs when both the custom app and the native AI feature are active on the same table. Post-retrieval review of app descriptions and associated script includes for AI/ML keywords is required.",
+        "remediation": "Audit custom scoped apps for functionality overlap with Now Assist, Predictive Intelligence, and Virtual Agent. Deactivate custom AI implementations and configure native platform AI features to replace them. Use AI Agent Studio to expose any unique custom logic as AI Agent actions rather than competing AI implementations.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Predictive Intelligence",
+          "Virtual Agent",
+          "AI Agent Studio",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "sa.outdated_scope_pinning",
+      "analyzer": "scoped_app_analyzer",
+      "check_id": "outdated_scope_pinning",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Scoped applications pinned to platform API versions more than two releases old may be incompatible with current Now Assist plugin dependency chains and AI Agent Studio runtime requirements.",
+      "locked": false,
+      "config": {
+        "table": "sys_scope",
+        "fields": "name,scope,active,version,enforce_license",
+        "query": "active=true^scopeNOTSTARTSWITHsn_",
+        "limit": 500,
+        "title": "{count} Custom Scoped Apps (Review for Outdated Version Pinning)",
+        "severity": "medium",
+        "description": "Custom scoped applications that have not been updated in more than two major platform releases may depend on deprecated APIs or plugin versions that conflict with current Now Assist and AI Agent Studio runtime dependencies. Post-retrieval analysis of app version metadata against current platform release is required. Outdated scope pinning is a common cause of AI plugin activation failures during upgrades and can silently break AI Agent Studio action registration.",
+        "remediation": "Review custom scoped application versions against the current platform release. Update applications that are more than two releases behind to use current platform APIs. Validate AI Agent Studio action registration for actions built on recently updated apps after each upgrade.",
+        "ai_products_blocked": [
+          "AI Agent Studio",
+          "AI Agent Orchestrator",
+          "Now Assist for Creator (App Engine)",
+          "App Engine / Creator Workflows",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "acl.blocks_now_assist_read_context",
+      "analyzer": "acl_analyzer",
+      "check_id": "blocks_now_assist_read_context",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "ACLs blocking read access to description, short_description, or work_notes fields on task tables silently truncate the context Now Assist prompt builder assembles, producing lower-quality AI responses.",
+      "locked": false,
+      "config": {
+        "table": "sys_security_acl",
+        "fields": "name,operation,type,active,object,field",
+        "query": "active=true^operation=read^typeINrecord,field^objectINincident,sn_customerservice_case,sn_hr_core_case",
+        "limit": 500,
+        "title": "{count} Read ACLs on Core Task Tables (Review for Now Assist Context Fields)",
+        "severity": "critical",
+        "description": "ACLs restricting read access to key context fields (short_description, description, work_notes, close_notes) on incident, case, and HR case tables silently exclude those fields from the context package Now Assist assembles before generating summaries and suggestions. The Now Assist service account must be able to read all fields it is configured to include in prompt context. Post-retrieval cross-reference against the Now Assist service account's effective role set is required.",
+        "remediation": "Identify all field-level read ACLs on core task tables and evaluate whether the Now Assist integration user role is included in the ACL grant. Add the Now Assist service role to ACL conditions for context-critical fields, or use an elevated execution context for Now Assist prompt assembly API calls.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Context Engine",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)"
+        ]
+      }
+    },
+    {
+      "id": "acl.blocks_ai_agent_write_fields",
+      "analyzer": "acl_analyzer",
+      "check_id": "blocks_ai_agent_write_fields",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "ACLs preventing write access to work_notes, state, or assignment_group fields for the AI Agent execution user block AI Agents from completing record update actions and cause silent fulfillment failures.",
+      "locked": false,
+      "config": {
+        "table": "sys_security_acl",
+        "fields": "name,operation,type,active,object,field",
+        "query": "active=true^operation=write^typeINrecord,field^objectINincident,sn_customerservice_case,sn_hr_core_case,change_request",
+        "limit": 500,
+        "title": "{count} Write ACLs on Core Task Tables (Review for AI Agent User Access)",
+        "severity": "critical",
+        "description": "Write ACLs on work_notes, state, assignment_group, priority, and close_notes fields that do not include the AI Agent execution user role prevent AI Agents from completing record update steps in fulfillment workflows. These failures surface as silent no-ops or generic error messages, making them extremely difficult to diagnose. AI Agent Orchestrator cannot distinguish an ACL-blocked write from a successful write when no exception is raised.",
+        "remediation": "Identify write ACLs on AI-targeted fields and add the AI Agent service account role to the ACL grant condition. Perform end-to-end AI Agent action testing with the exact service account used in production to surface hidden ACL blocks before go-live.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM"
+        ]
+      }
+    },
+    {
+      "id": "acl.knowledge_indexing_blocked",
+      "analyzer": "acl_analyzer",
+      "check_id": "knowledge_indexing_blocked",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Row-level ACLs on knowledge base tables that prevent the Now Assist indexing service account from reading articles at query time cause entire article sets to be excluded from AI search and Context Engine grounding.",
+      "locked": false,
+      "config": {
+        "table": "sys_security_acl",
+        "fields": "name,operation,type,active,object",
+        "query": "active=true^operation=read^objectINkb_knowledge,kb_knowledge_base",
+        "limit": 500,
+        "title": "{count} Read ACLs on Knowledge Tables (Review for Now Assist Indexing Access)",
+        "severity": "high",
+        "description": "Row-level read ACLs on kb_knowledge and kb_knowledge_base that exclude the Now Assist search indexing service account prevent entire categories of knowledge articles from being included in the Now Assist Search index and Context Engine grounding corpus. These exclusions are silent \u2014 Now Assist will return results from accessible articles without indicating that a restricted article category exists. Organizations with role-gated knowledge bases may find that specialized domain knowledge is entirely absent from AI responses.",
+        "remediation": "Evaluate knowledge base read ACLs against the Now Assist search service account effective roles. For knowledge intended for AI search, grant the Now Assist service account read access. For restricted knowledge, explicitly configure Now Assist Search source exclusions rather than relying on ACL silencing.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Context Engine",
+          "Virtual Agent",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "acl.virtual_agent_admin_blocked",
+      "analyzer": "acl_analyzer",
+      "check_id": "virtual_agent_admin_blocked",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "ACLs restricting write access to sys_cs_topic or sys_cs_ml_solution for Virtual Agent administrators prevent topic publishing and ML solution training required for Now Assist Conversational activation.",
+      "locked": false,
+      "config": {
+        "table": "sys_security_acl",
+        "fields": "name,operation,type,active,object",
+        "query": "active=true^operation=write^objectINsys_cs_topic,sys_cs_ml_solution",
+        "limit": 500,
+        "title": "{count} Write ACLs on Virtual Agent Tables (Review for Admin Access)",
+        "severity": "high",
+        "description": "Write ACLs on sys_cs_topic and sys_cs_ml_solution that exclude Virtual Agent administrator roles prevent topic publishing, ML solution training initiation, and Now Assist Conversational topic migration steps from completing. These ACL blocks are commonly introduced when tightening platform security posture without accounting for the Virtual Agent admin workflow. The result is that AI Conversational product configuration changes cannot be saved or published without elevated access.",
+        "remediation": "Review write ACLs on sys_cs_topic and sys_cs_ml_solution and ensure the sn_virtual_agent.admin and sn_now_assist.admin roles have appropriate write access. Test topic publish and ML solution training workflows under the exact role set used by the Virtual Agent administration team.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agent Orchestrator",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "acl.deny_all_task_extended",
+      "analyzer": "acl_analyzer",
+      "check_id": "deny_all_task_extended",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Broad deny-all ACL patterns on task-extended tables prevent AI Agent Orchestrator from hydrating record context during multi-step workflow execution, causing agent action chains to fail with incomplete data.",
+      "locked": false,
+      "config": {
+        "table": "sys_security_acl",
+        "fields": "name,operation,type,active,object,script",
+        "query": "active=true^operation=read^type=record",
+        "limit": 500,
+        "title": "{count} Record-Level Read ACLs (Review for AI Agent Execution User Coverage)",
+        "severity": "high",
+        "description": "Overly broad deny-all record-level read ACLs on task-extended tables prevent AI Agent Orchestrator from performing record hydration steps needed to populate agent decision context at the start of multi-step workflows. When AI Agents cannot read the full record context, they operate on incomplete data, producing incorrect action decisions or failing the workflow entirely. Post-retrieval review of ACL condition scripts for deny patterns without AI service account exemptions is required.",
+        "remediation": "Audit record-level read ACLs on all task-extended tables and add explicit exemption conditions for AI Agent service account roles. Establish an AI service account role (e.g., sn_ai_agent.executor) that is whitelisted in security-sensitive ACL conditions to ensure agents always have read access to records they are assigned to process.",
+        "ai_products_blocked": [
+          "AI Agent Orchestrator",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "Now Assist for ITSM",
+          "Context Engine",
+          "Workflow Data Fabric"
+        ]
+      }
+    },
+    {
+      "id": "us.uncommitted_update_sets_prod",
+      "analyzer": "update_set_analyzer",
+      "check_id": "uncommitted_update_sets_prod",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Large numbers of uncommitted or in-progress update sets on production indicate uncontrolled customization that frequently conflicts with AI plugin upgrade payloads during platform release cycles.",
+      "locked": false,
+      "config": {
+        "table": "sys_update_set",
+        "fields": "name,state,application,sys_updated_on,description",
+        "query": "state=in progress",
+        "limit": 500,
+        "title": "{count} In-Progress Update Sets on Instance",
+        "severity": "high",
+        "description": "A high count of in-progress update sets on a production instance indicates that customization changes are being made outside of a formal release and promotion process. This uncontrolled customization frequently conflicts with AI plugin upgrade payloads (Now Assist, Virtual Agent, Predictive Intelligence) during platform upgrades, causing partial update application and non-deterministic AI feature behavior. In-progress update sets also block automated AI plugin post-upgrade scripts from completing cleanly.",
+        "remediation": "Establish a policy that all update sets must be committed or backed out within 24 hours on production. Use a formal dev-test-prod promotion pipeline to ensure all customizations are tested before reaching production. Maintain a maximum of 3 in-progress update sets on production at any time.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Virtual Agent",
+          "Predictive Intelligence",
+          "AI Agent Studio",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "us.direct_mods_to_ai_tables",
+      "analyzer": "update_set_analyzer",
+      "check_id": "direct_mods_to_ai_tables",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Update sets containing direct modifications to platform AI tables (sys_cs_topic, sys_hub_flow, sys_ml_solution_definition) create upgrade collision risk and bypass AI product release governance.",
+      "locked": false,
+      "config": {
+        "table": "sys_update_xml",
+        "fields": "name,update_set,type,target_name,action",
+        "query": "typeINsys_cs_topic,sys_hub_flow,sys_ml_solution_definition,sys_cs_ml_solution",
+        "limit": 500,
+        "title": "{count} Update Set Records Modifying AI Platform Tables",
+        "severity": "critical",
+        "description": "Update set records that directly modify sys_cs_topic, sys_hub_flow, sys_ml_solution_definition, or sys_cs_ml_solution tables bypass the governed configuration channels ServiceNow uses to deliver AI product updates. These direct modifications create upgrade collision risk where platform AI upgrades overwrite or conflict with customized records. AI Control Tower cannot track or govern configuration changes delivered through ad-hoc update sets rather than through product release channels.",
+        "remediation": "Identify all update set records modifying platform AI tables and assess whether the modifications represent legitimate configuration or accidental overwrites. Move intentional configuration changes to configuration records rather than platform AI table modifications. Establish a change approval gate for any update set modification touching AI platform tables.",
+        "ai_products_blocked": [
+          "Virtual Agent",
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agent Studio",
+          "AI Control Tower",
+          "Predictive Intelligence"
+        ]
+      }
+    },
+    {
+      "id": "us.now_assist_props_in_update_sets",
+      "analyzer": "update_set_analyzer",
+      "check_id": "now_assist_props_in_update_sets",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Now Assist and Virtual Agent system property customizations stored in update sets override platform-delivered default values and block automated AI feature rollout during product upgrades.",
+      "locked": false,
+      "config": {
+        "table": "sys_update_xml",
+        "fields": "name,update_set,type,target_name",
+        "query": "type=sys_properties^target_nameSTARTSWITHcom.glide.now_assist^ORtarget_nameSTARTSWITHcom.glide.cs.",
+        "limit": 500,
+        "title": "{count} Now Assist/VA System Property Records in Update Sets",
+        "severity": "high",
+        "description": "System property values for Now Assist (com.glide.now_assist.*) and Virtual Agent (com.glide.cs.*) stored in update sets will override platform-delivered defaults during upgrade application, causing AI features to launch with customized and potentially incompatible configurations. When ServiceNow delivers new Now Assist capabilities via upgrade, update-set-stored property overrides may suppress new feature activation or set deprecated configuration values.",
+        "remediation": "Extract Now Assist and Virtual Agent system property values from update sets and configure them directly in the instance's System Properties table. Document all intentional property customizations in a configuration management record. After extraction, test AI feature behavior to confirm no regressions.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "EmployeeWorks",
+          "AI Control Tower"
+        ]
+      }
+    },
+    {
+      "id": "us.stale_inprogress_old_releases",
+      "analyzer": "update_set_analyzer",
+      "check_id": "stale_inprogress_old_releases",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Update sets created more than two platform releases ago and still marked in-progress represent accumulated technical debt that creates unpredictable merge conflicts during AI plugin activation.",
+      "locked": false,
+      "config": {
+        "table": "sys_update_set",
+        "fields": "name,state,application,sys_created_on,sys_updated_on",
+        "query": "state=in progress^sys_created_onLT-180@dayofweek@ago",
+        "limit": 500,
+        "title": "{count} Stale In-Progress Update Sets (180+ Days Old)",
+        "severity": "medium",
+        "description": "Update sets that have been in-progress for 180 or more days represent technical debt accumulated across multiple platform releases. These stale sets frequently contain modifications to tables and records that have since been upgraded by the platform, creating merge conflicts when AI plugin activation attempts to write to the same records. AI Control Tower governance scans flag stale uncommitted changes as platform health risks.",
+        "remediation": "Review all update sets in-progress for 180+ days. Back out sets that contain only exploratory changes. Commit sets with valid changes after resolving merge conflicts against the current platform version. Establish a maximum 30-day age policy for in-progress update sets on all instances.",
+        "ai_products_blocked": [
+          "AI Control Tower",
+          "Now Assist for ITSM",
+          "Virtual Agent",
+          "AI Agent Studio",
+          "Predictive Intelligence",
+          "Flow Analytics"
+        ]
+      }
+    },
+    {
+      "id": "us.conflicting_update_sets",
+      "analyzer": "update_set_analyzer",
+      "check_id": "conflicting_update_sets",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Multiple update sets modifying the same business rule or Flow Designer flow record create merge conflicts that produce non-deterministic AI Agent execution behavior after the last update set is committed.",
+      "locked": false,
+      "config": {
+        "table": "sys_update_xml",
+        "fields": "name,update_set,type,target_name,action",
+        "query": "typeINsys_script,sys_hub_flow^action=INSERT_OR_UPDATE",
+        "limit": 500,
+        "title": "{count} Update Set Records Modifying Business Rules/Flows (Review for Conflicts)",
+        "severity": "high",
+        "description": "Multiple update set records targeting the same business rule or Flow Designer flow sys_id create a last-write-wins conflict where the final committed update set overwrites all prior changes, potentially removing logic that AI Agents depend on for correct execution. Post-retrieval analysis grouping records by target_name to identify duplicates across update sets is required. These conflicts are a primary cause of AI Agent behavior regressions after upgrade cycles.",
+        "remediation": "Implement a pre-commit update set conflict scanner that identifies records modified in multiple in-progress update sets. Merge conflicting modifications into a single canonical update set before committing to production. Establish a single-owner policy for business rules and flows that are part of AI Agent action chains.",
+        "ai_products_blocked": [
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)",
+          "AI Agent Orchestrator",
+          "Now Assist for ITSM",
+          "Flow Analytics",
+          "Process Mining"
+        ]
+      }
+    },
+    {
+      "id": "cs.glideajax_race_condition",
+      "analyzer": "client_script_analyzer",
+      "check_id": "glideajax_race_condition",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Client scripts triggering GlideAjax calls on onChange for fields targeted by Now Assist inline suggestions create race conditions where server responses overwrite AI-suggested values before users can accept them.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_client",
+        "fields": "name,type,table,script,active",
+        "query": "active=true^type=onChange^tableINincident,sn_customerservice_case,sn_hr_core_case",
+        "limit": 500,
+        "title": "{count} onChange Client Scripts on Core AI Tables (GlideAjax Race Risk)",
+        "severity": "high",
+        "description": "Client scripts executing GlideAjax calls in onChange handlers for fields like category, assignment_group, or priority create race conditions with Now Assist inline suggestion rendering. Post-retrieval filtering for GlideAjax instantiation in script body is required. When a Now Assist suggestion populates a field, the onChange handler fires and may immediately overwrite the AI value with a server lookup result before the user can review and accept the suggestion.",
+        "remediation": "Add a debounce guard to onChange GlideAjax calls that checks whether a Now Assist suggestion panel is active before firing. Coordinate with Now Assist field interaction events to suppress onChange server calls during AI suggestion acceptance windows. Consider migrating field-population logic to Flow Designer for server-side execution.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Virtual Agent",
+          "EmployeeWorks"
+        ]
+      }
+    },
+    {
+      "id": "cs.high_density_onchange_core",
+      "analyzer": "client_script_analyzer",
+      "check_id": "high_density_onchange_core",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "A high count of onChange client scripts on incident or case forms creates competing field-modification handlers that fragment the field-state signal Now Assist uses for next-best-action recommendations.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_client",
+        "fields": "name,type,table,active",
+        "query": "active=true^type=onChange^tableINincident,sn_customerservice_case,sn_hr_core_case",
+        "limit": 500,
+        "title": "{count} onChange Client Scripts on Core AI Case/Incident Tables",
+        "severity": "medium",
+        "description": "A large number of active onChange client scripts on core AI-targeted tables creates a chaotic field modification environment where multiple scripts compete to set field values in response to each user interaction. This instability degrades the coherent field-state snapshot that Now Assist samples when building next-best-action recommendation context. More than 10 onChange scripts per table is a strong indicator of client-side logic sprawl warranting consolidation.",
+        "remediation": "Audit and consolidate onChange client scripts on core task tables. Merge scripts targeting the same field into a single controller script. Migrate field-population and validation logic to server-side Flow Designer actions where possible.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Predictive Intelligence",
+          "AI Agents (ITSM)"
+        ]
+      }
+    },
+    {
+      "id": "cs.dom_manipulation",
+      "analyzer": "client_script_analyzer",
+      "check_id": "dom_manipulation",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Client scripts using direct DOM manipulation via document.getElementById or jQuery selectors are incompatible with the Now Assist panel injection model and EmployeeWorks unified interface rendering.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_client",
+        "fields": "name,type,table,script,active",
+        "query": "active=true",
+        "limit": 500,
+        "title": "{count} Client Scripts (Review for Direct DOM Manipulation)",
+        "severity": "high",
+        "description": "Client scripts that manipulate the browser DOM directly using document.getElementById(), jQuery($), or document.querySelector() conflict with the Now Assist panel injection model, which renders AI suggestion overlays in the same DOM context. Post-retrieval filtering for DOM API usage patterns in script body is required. These scripts also break EmployeeWorks unified interface rendering, which uses a React-based component model incompatible with jQuery DOM manipulation.",
+        "remediation": "Replace direct DOM manipulation in client scripts with g_form API calls (g_form.setValue, g_form.setDisplay, g_form.setMandatory) which are compatible with Now Assist panel injection. Remove jQuery-dependent patterns. Test all affected forms in the EmployeeWorks interface after refactoring.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "EmployeeWorks",
+          "Virtual Agent",
+          "AI Agent Studio"
+        ]
+      }
+    },
+    {
+      "id": "cs.mandatory_field_visibility_suppressed",
+      "analyzer": "client_script_analyzer",
+      "check_id": "mandatory_field_visibility_suppressed",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "Client scripts that hide or mark-optional fields Now Assist depends on for record completeness checks cause Now Assist to generate updates missing required values, resulting in silent write failures.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_client",
+        "fields": "name,type,table,script,active",
+        "query": "active=true^tableINincident,sn_customerservice_case,sn_hr_core_case",
+        "limit": 500,
+        "title": "{count} Client Scripts on Core Tables (Review for Field Visibility Overrides)",
+        "severity": "high",
+        "description": "Client scripts that call g_form.setMandatory(field, false) or g_form.setVisible(field, false) on fields Now Assist uses for record completeness validation cause Now Assist to generate record updates that omit values for those fields, producing silent write failures when the server-side data policy still requires them. Post-retrieval filtering for setMandatory and setVisible calls on AI-critical fields is required. These scripts create a disconnect between UI field state and server-side enforcement that AI cannot bridge.",
+        "remediation": "Audit client scripts that suppress field visibility or mandatory status on core task tables. Ensure that any field suppressed in the UI is also exempted at the server-side data policy level, or that Now Assist context assembly is configured to exclude suppressed fields from its update payload.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "AI Agents (ITSM)",
+          "AI Agents (HRSD)",
+          "AI Agents (CSM)"
+        ]
+      }
+    },
+    {
+      "id": "cs.onload_prepopulation",
+      "analyzer": "client_script_analyzer",
+      "check_id": "onload_prepopulation",
+      "source": "field_validated",
+      "source_url": "https://docs.servicenow.com/bundle/xanadu-now-assist",
+      "source_excerpt": "onLoad client scripts that pre-populate fields with computed default values execute before Now Assist context assembly, causing the AI to read stale pre-populated values as actual user or system data.",
+      "locked": false,
+      "config": {
+        "table": "sys_script_client",
+        "fields": "name,type,table,script,active",
+        "query": "active=true^type=onLoad^tableINincident,sn_customerservice_case,sn_hr_core_case,sc_req_item",
+        "limit": 500,
+        "title": "{count} onLoad Client Scripts on Core AI Tables (Pre-population Risk)",
+        "severity": "medium",
+        "description": "onLoad client scripts that pre-populate fields with computed defaults execute in the browser before Now Assist context assembly reads field values. Post-retrieval filtering for g_form.setValue calls in onLoad script bodies is required. Now Assist and Predictive Intelligence read these pre-populated values as real data, corrupting feature vectors and causing AI models to learn patterns from default values rather than genuine user inputs.",
+        "remediation": "Replace onLoad field pre-population with server-side default values set via business rule or catalog variable defaults. Where client-side defaults are necessary, add a metadata marker so Now Assist can identify and filter pre-populated default values during context assembly.",
+        "ai_products_blocked": [
+          "Now Assist for ITSM",
+          "Now Assist for HRSD",
+          "Now Assist for CSM",
+          "Predictive Intelligence",
+          "Virtual Agent",
+          "AI Agents (ITSM)"
+        ]
+      }
+    }
+  ]
+}

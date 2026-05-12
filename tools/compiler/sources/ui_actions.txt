@@ -1,0 +1,23 @@
+ServiceNow UI Actions AI Readiness Prerequisites
+
+Source: ServiceNow Virtual Agent, Now Assist, and catalog modernization documentation, field delivery patterns
+
+UI ACTION BLOCKERS FOR AI FEATURES
+
+UI Actions (sys_ui_action table) that use client-side scripts to trigger server-side operations via GlideAjax are incompatible with Virtual Agent conversation flows. Virtual Agent cannot invoke UI Actions — it relies exclusively on Flow Designer actions and Catalog Item variables. UI Actions with complex client scripts that manipulate form state are invisible to the AI layer.
+
+UI Actions on ITSM forms that perform record state transitions (e.g., "Resolve", "Close", "Assign") create parallel automation paths outside of Flow Designer. When the same state transition can be triggered by a UI Action or a Flow, Now Assist cannot determine the canonical path, causing inconsistent AI recommendations.
+
+UI Actions that call gs.addInfoMessage() or gs.addErrorMessage() to communicate results to users conflict with Virtual Agent conversation responses. Virtual Agent cannot capture or relay these messages in a conversation context.
+
+UI Actions with conditions that reference JavaScript variables set by other UI Actions create execution order dependencies. These dependencies are opaque to Now Assist action generation, which assumes each action is independently executable.
+
+UI Actions marked as "List v2" or "List v3" that perform batch operations on multiple records are not supported by Now Assist bulk action features, which use Flow Designer for batch processing.
+
+UI Actions that open GlideModal dialogs for user input cannot be replicated by Virtual Agent or Now Assist. Modal-based input patterns must be replaced with Catalog Items or Service Portal widgets for AI compatibility.
+
+Tables with more than 20 active UI Actions accumulate technical debt that makes it impossible for Now Assist to confidently recommend a single action path. High UI Action density on core tables (incident, change_request, sc_task) is a leading indicator of process fragmentation.
+
+REMEDIATION GUIDANCE
+
+Map each UI Action to its equivalent Flow Designer action. Migrate state-transition UI Actions to Record Producer flows or Flow Designer triggers. Replace GlideModal input patterns with Catalog Items. Remove or consolidate UI Actions on tables with more than 20 active entries. Deactivate any UI Action that duplicates a Flow Designer action to eliminate parallel paths.

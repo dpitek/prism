@@ -1,0 +1,19 @@
+ServiceNow Data Policies AI Readiness Prerequisites
+
+Source: ServiceNow Virtual Agent, Now Assist form interaction, and catalog documentation, field delivery patterns
+
+DATA POLICY BLOCKERS FOR AI FEATURES
+
+Data Policies (sys_data_policy2 table) that mark fields as mandatory or read-only apply globally across all interfaces including REST API, Flow Designer, and Virtual Agent. When a Data Policy makes a field mandatory that Now Assist or Virtual Agent does not populate in its automation context, the record update fails silently or throws an error that the AI layer cannot handle gracefully.
+
+Data Policies with conditions that depend on form context (e.g., using g_form JavaScript variables in server-side conditions) behave unpredictably when records are modified via REST API, Flow Designer, or Virtual Agent — all of which have no form context. These policies may incorrectly block AI-generated updates.
+
+Data Policies that enforce field-level read-only rules on fields that Now Assist needs to write during action generation (e.g., assignment_group, state, work_notes) block Now Assist from completing its recommended actions. This is a common hidden blocker in Now Assist ITSM deployments.
+
+Data Policies that duplicate Business Rule validation create conflicting enforcement layers. AI features trigger both the Data Policy and the Business Rule, resulting in duplicate error messages and unpredictable failure modes in Virtual Agent conversation flows.
+
+Data Policies applied to catalog variables (rather than table fields) are not supported by Now Assist catalog intelligence. Now Assist reads catalog item schema directly and ignores variable-level data policies, creating a gap between what the policy enforces for humans and what AI generates.
+
+REMEDIATION GUIDANCE
+
+Audit all Data Policies on core ITSM, HR, and CSM tables for fields that Now Assist or Virtual Agent must write. Convert form-context-dependent conditions to pure server-side GlideRecord conditions. Remove Data Policies that duplicate Business Rule validation — keep only one enforcement layer. Document which fields are AI-writable vs. human-only and align Data Policy read-only rules accordingly. Test all active Data Policies by simulating REST API record updates.

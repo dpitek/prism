@@ -1,0 +1,23 @@
+ServiceNow Now Assist General Prerequisites and Blockers
+
+Source: ServiceNow Now Assist implementation guide, Xanadu release notes, field delivery patterns
+
+NOW ASSIST PREREQUISITE BLOCKERS
+
+Now Assist requires the NLU (Natural Language Understanding) model to be trained and activated for each domain (ITSM, HR, CSM). If the NLU model is in "Draft" or "Needs Training" state (tracked in sys_cs_ml_solution), Now Assist will not generate responses. Instances with untrained or inactive NLU solutions have Now Assist features enabled at the license level but non-functional at runtime.
+
+Now Assist ITSM requires the ITSM process flows (incident, problem, change) to be modeled in Flow Designer. Instances where core ITSM processes still run entirely in legacy Workflows have no Flow Designer process model for Now Assist to reason over, resulting in generic or empty recommendations.
+
+Virtual Agent topics (sys_cs_topic) that use legacy NLU intents instead of the Xanadu-era ML intents are not compatible with Now Assist Conversational experiences. Instances with more than 50 legacy NLU-based topics require a migration effort before Now Assist Conversational can be enabled.
+
+The Service Catalog (sc_cat_item) items that power Now Assist request fulfillment must have complete variable sets with descriptions. Catalog items with no description or with variables lacking labels and descriptions cannot be understood by the Now Assist catalog intelligence layer. More than 30% of catalog items missing descriptions degrades Now Assist accuracy significantly.
+
+Now Assist requires Integration Hub to be licensed and the IntegrationHub Starter pack (or higher) to be installed. Instances without Integration Hub cannot execute Now Assist-generated Flow Designer actions that call external systems.
+
+Instances using domain separation with more than 3 active domains require additional Now Assist configuration per domain. Out-of-the-box Now Assist does not respect domain separation for process recommendations — it must be explicitly scoped per domain, which is a manual post-install step.
+
+Knowledge bases (kb_knowledge_base) that feed Now Assist search must have articles in "Published" state. Knowledge bases with more than 40% of articles in "Draft", "Retired", or "Review" states degrade Now Assist search quality and cause hallucinated responses.
+
+REMEDIATION GUIDANCE
+
+Train and activate NLU solutions for each Now Assist domain before enablement. Migrate core ITSM processes to Flow Designer. Update catalog items to include descriptions for all items and variable labels. Ensure Integration Hub is licensed. Configure domain separation scoping for Now Assist. Publish or retire stale knowledge base articles before enabling Now Assist Search.

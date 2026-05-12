@@ -1,0 +1,21 @@
+ServiceNow Script Include AI Readiness Prerequisites
+
+Source: ServiceNow Predictive Intelligence and Now Assist documentation, field delivery patterns
+
+SCRIPT INCLUDE COMPLEXITY BLOCKERS
+
+Script Includes that exceed 5000 characters in their script body contain monolithic logic that is opaque to Now Assist process reasoning and Predictive Intelligence feature extraction. AI models cannot safely predict the side effects of large, entangled Script Includes when generating recommendations or automating actions.
+
+Script Includes marked as "Client callable" that perform server-side database operations are a security and compatibility risk for Virtual Agent and Now Assist. Client-callable Script Includes with GlideRecord queries bypass scoping rules relied upon by AI feature sandboxing.
+
+Script Includes that are not in a scoped application (global scope) cannot be safely called by Flow Designer subflows used in Now Assist automation. Global Script Includes with no defined API contract block the Now Assist action generation pipeline.
+
+Script Includes that reference other Script Includes more than 3 levels deep (dependency chains) create unpredictable execution graphs. Predictive Intelligence training jobs fail when feature extraction encounters recursive or deeply chained Script Include calls.
+
+Script Includes using GlideAjax for asynchronous client-server communication are incompatible with Virtual Agent conversation flows and Now Assist guided setup. GlideAjax calls do not complete within the timeout constraints of Virtual Agent turn processing.
+
+Script Includes in the global scope that shadow scoped application APIs prevent Now Assist from correctly resolving API calls during action generation. When a global Script Include has the same name as a scoped one, Now Assist action generation picks the wrong implementation.
+
+REMEDIATION GUIDANCE
+
+All Script Includes used by AI-enabled flows should be in a scoped application with explicit API contracts. Decompose large Script Includes (>5000 chars) into single-responsibility classes. Remove client-callable flag from any Script Include performing GlideRecord operations. Document dependency chains and flatten them to at most 2 levels. Replace GlideAjax patterns with REST API calls or Flow Designer REST steps for Virtual Agent compatibility.

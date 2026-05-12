@@ -1,0 +1,41 @@
+{
+  "name": "workflow_analyzer",
+  "description": "Detects legacy Workflow Engine usage blocking AI process features",
+  "checks": {
+    "legacy_workflows": {
+      "table": "wf_workflow",
+      "fields": "sys_id,name,table,active,sys_updated_on",
+      "query": "active=true",
+      "limit": 500,
+      "critical_threshold": 20,
+      "title": "{count} active legacy Workflows detected",
+      "severity": "high",
+      "severity_above_threshold": "critical",
+      "description": "Legacy Workflow Engine (wf_workflow) is not compatible with Now Assist process intelligence or Flow Analytics. Each workflow requires migration to Flow Designer before AI features can operate on these processes.",
+      "remediation": "Migrate each workflow to Flow Designer. Use the Workflow Migration Utility (available in Utah+). Prioritize workflows on ITSM tables first for Now Assist ITSM compatibility.",
+      "ai_products_blocked": ["Now Assist ITSM", "Now Assist HR", "Flow Analytics", "Process Mining"]
+    },
+    "workflow_versions": {
+      "table": "wf_workflow_version",
+      "fields": "sys_id,workflow,published,checked_out",
+      "query": "published=true^checked_out!=",
+      "limit": 200,
+      "title": "{count} workflow versions currently checked out",
+      "severity": "medium",
+      "description": "Checked-out workflow versions can conflict with automated migration tooling.",
+      "remediation": "Check in or abandon all open workflow versions before migration.",
+      "ai_products_blocked": ["Flow Analytics"]
+    },
+    "subflows_in_legacy": {
+      "table": "wf_activity",
+      "fields": "sys_id,name,workflow_version",
+      "query": "activity_definition=subflow",
+      "limit": 200,
+      "title": "{count} subflow activities embedded in legacy workflows",
+      "severity": "high",
+      "description": "Subflows inside legacy workflows require migration sequencing — inner subflows first.",
+      "remediation": "Map subflow dependencies before migrating. Migrate leaf subflows first.",
+      "ai_products_blocked": ["Now Assist ITSM", "Now Assist HR", "Flow Analytics", "Process Mining"]
+    }
+  }
+}
